@@ -71,6 +71,7 @@ export function logLead(
     jobId: string;
     customerId: string | null;
     customer: Customer | null;
+    equipmentIds: string[];
     equipment: Equipment | null;
     problem: string;
     leadSource: string;
@@ -84,16 +85,18 @@ export function logLead(
     customerId = input.customer.id;
   }
   if (!customerId) return state;
-  let equipmentId: string | null = null;
+  const equipmentIds = [...input.equipmentIds];
   if (input.equipment) {
+    if (input.equipment.customerId !== customerId) return state;
     next = addEquipment(next, input.equipment);
-    equipmentId = input.equipment.id;
+    if (!equipmentIds.includes(input.equipment.id)) equipmentIds.push(input.equipment.id);
   }
+  const owned = new Set(next.equipment.filter((item) => item.customerId === customerId).map((item) => item.id));
   const customer = next.customers.find((item) => item.id === customerId);
   const job: Job = {
     id: input.jobId,
     customerId,
-    equipmentId,
+    equipmentIds: equipmentIds.filter((id) => owned.has(id)),
     title: input.problem.trim() || "New lead",
     stage: "new",
     leadSource: input.leadSource || "Phone call",
@@ -112,6 +115,19 @@ export function logLead(
     sample: false,
   };
   return { ...next, jobs: [job, ...next.jobs] };
+}
+
+export function setJobEquipment(state: ShopState, jobId: string, equipmentIds: string[], equipment: Equipment | null): ShopState {
+  const job = state.jobs.find((item) => item.id === jobId);
+  if (!job) return state;
+  let next = state;
+  if (equipment) {
+    if (equipment.customerId !== job.customerId) return state;
+    next = addEquipment(next, equipment);
+  }
+  const owned = new Set(next.equipment.filter((item) => item.customerId === job.customerId).map((item) => item.id));
+  const ids = [...equipmentIds, ...(equipment ? [equipment.id] : [])].filter((id, index, all) => owned.has(id) && all.indexOf(id) === index);
+  return mapJob(next, jobId, (current) => ({ ...current, equipmentIds: ids }));
 }
 
 export function updateJob(
@@ -409,6 +425,7 @@ export function startQuote(
     jobId: string;
     customerId: string | null;
     customer: Customer | null;
+    equipmentIds: string[];
     equipment: Equipment | null;
     problem: string;
     leadSource: string;

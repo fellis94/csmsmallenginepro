@@ -1,4 +1,4 @@
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 export const STAGES = ["new", "quoted", "agreed", "booked", "done", "invoiced", "paid"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -79,11 +79,11 @@ export type Customer = {
 export type Equipment = {
   id: string;
   customerId: string;
-  kind: string;
-  brand: string;
+  type: string;
+  year: number | null;
+  make: string;
   model: string;
   serial: string;
-  lastServiceDate: string | null;
   sample: boolean;
 };
 
@@ -107,7 +107,7 @@ export type Payment = {
 export type Job = {
   id: string;
   customerId: string;
-  equipmentId: string | null;
+  equipmentIds: string[];
   title: string;
   stage: Stage;
   leadSource: string;

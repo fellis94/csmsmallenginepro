@@ -5,6 +5,7 @@ import {
   addCustomer,
   addEquipment,
   addFlip,
+  setJobEquipment,
   addManualPart,
   addPartToFlip,
   addPartToJob,
@@ -52,6 +53,7 @@ type ShopApi = {
   addCustomer: (customer: Customer) => void;
   addEquipment: (equipment: Equipment) => void;
   logLead: (input: Parameters<typeof logLead>[1]) => void;
+  setJobEquipment: (jobId: string, equipmentIds: string[], equipment: Equipment | null) => void;
   startQuote: (input: Parameters<typeof startQuote>[1]) => void;
   updateJob: (jobId: string, patch: Parameters<typeof updateJob>[2]) => void;
   addPartToJob: (jobId: string, partId: string, qty: number) => void;
@@ -91,6 +93,8 @@ function actions(commit: Commit, today: string) {
     addCustomer: (customer: Customer) => commit((state) => addCustomer(state, customer)),
     addEquipment: (equipment: Equipment) => commit((state) => addEquipment(state, equipment)),
     logLead: (input: Parameters<typeof logLead>[1]) => commit((state) => logLead(state, input)),
+    setJobEquipment: (jobId: string, equipmentIds: string[], equipment: Equipment | null) =>
+      commit((state) => setJobEquipment(state, jobId, equipmentIds, equipment)),
     startQuote: (input: Parameters<typeof startQuote>[1]) => commit((state) => startQuote(state, input)),
     updateJob: (jobId: string, patch: Parameters<typeof updateJob>[2]) => commit((state) => updateJob(state, jobId, patch)),
     addPartToJob: (jobId: string, partId: string, qty: number) => commit((state) => addPartToJob(state, jobId, partId, qty)),

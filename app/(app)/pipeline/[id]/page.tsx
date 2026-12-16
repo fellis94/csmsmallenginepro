@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
+import { nid } from "@/lib/actions";
+import { EquipmentPicker, equipmentFromDraft, type UnitDraft } from "@/components/equipment-picker";
 import { QuoteBreakdown } from "@/components/quote-breakdown";
 import { useShop } from "@/components/shop-provider";
 import { Field, PageHeader, Panel, PoPill, SamplePill, StagePill, inputClass } from "@/components/shop-ui";
@@ -24,7 +27,7 @@ export default function JobPage() {
     );
   }
   const customer = customerById(shop.state, job.customerId);
-  const equipment = equipmentById(shop.state, job.equipmentId);
+  const units = job.equipmentIds.map((id) => equipmentById(shop.state, id)).filter((item) => item != null);
   const locked = job.invoiceAmount != null;
   const balance = jobBalance(job);
   const orders = shop.state.purchaseOrders.filter((order) => order.lines.some((line) => line.jobId === job.id));
@@ -35,8 +38,11 @@ export default function JobPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <StagePill stage={job.stage} />
         {job.sample ? <SamplePill /> : null}
-        <span className="text-sm text-zinc-400">{customer?.name}</span>
-        <span className="text-sm text-zinc-500">{equipmentLabel(equipment)}</span>
+        <Link href={`/customers/${job.customerId}`} className="text-sm text-emerald-400">{customer?.name}</Link>
+        <span className="text-sm text-zinc-500">Billed to the customer</span>
+        {units.map((unit) => (
+          <Link key={unit.id} href={`/equipment/${unit.id}`} className="text-sm text-zinc-300">{equipmentLabel(unit)} · {unit.serial}</Link>
+        ))}
       </div>
       <div className="mb-4 flex flex-wrap gap-2">
         {STAGES.filter((stage) => stage !== "paid").map((stage) => (
@@ -54,6 +60,7 @@ export default function JobPage() {
       <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-4">
           <Panel className="space-y-3 p-5">
+            <JobEquipment jobId={job.id} customerId={job.customerId} selected={job.equipmentIds} />
             <Field label="Problem">
               <input className={inputClass} value={job.title} onChange={(event) => shop.updateJob(job.id, { title: event.target.value })} />
             </Field>
@@ -181,6 +188,37 @@ export default function JobPage() {
           </Panel>
         </div>
       </div>
+    </div>
+  );
+}
+
+function JobEquipment({ jobId, customerId, selected }: { jobId: string; customerId: string; selected: string[] }) {
+  const shop = useShop();
+  const [draft, setDraft] = useState<UnitDraft | null>(null);
+  const [warning, setWarning] = useState("");
+  return (
+    <div>
+      <p className="text-sm text-zinc-400">The invoice is charged to the customer. These are the units that were worked on.</p>
+      <EquipmentPicker customerId={customerId} selected={selected} onChange={(ids) => shop.setJobEquipment(jobId, ids, null)} draft={draft} onDraft={setDraft} />
+      {draft ? (
+        <button
+          type="button"
+          className="mt-2 rounded-xl bg-emerald-600 px-3 py-1.5 text-sm"
+          onClick={() => {
+            const unit = equipmentFromDraft(customerId, draft, nid("eq"));
+            if (!unit) {
+              setWarning("Make, model, and serial number are required.");
+              return;
+            }
+            shop.setJobEquipment(jobId, selected, unit);
+            setDraft(null);
+            setWarning("");
+          }}
+        >
+          Save equipment on this job
+        </button>
+      ) : null}
+      {warning ? <p className="mt-2 text-sm text-amber-300">{warning}</p> : null}
     </div>
   );
 }

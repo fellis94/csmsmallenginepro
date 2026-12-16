@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { nid } from "@/lib/actions";
+import { EquipmentPicker, equipmentFromDraft, type UnitDraft } from "@/components/equipment-picker";
 import { useShop } from "@/components/shop-provider";
 import { Field, PageHeader, Panel, SamplePill, StagePill, inputClass } from "@/components/shop-ui";
 import { formatDate, money } from "@/lib/format";
@@ -19,10 +20,12 @@ export default function PipelinePage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
-  const [equipment, setEquipment] = useState("");
   const [problem, setProblem] = useState("");
   const [leadSource, setLeadSource] = useState<string>(LEAD_SOURCES[1]);
   const [existingId, setExistingId] = useState("");
+  const [newCustomerId, setNewCustomerId] = useState("");
+  const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
+  const [unitDraft, setUnitDraft] = useState<UnitDraft | null>(null);
 
   const counts = STAGES.map((item) => ({ stage: item, count: state.jobs.filter((job) => job.stage === item).length }));
   const jobs = state.jobs.filter((job) => {
@@ -36,10 +39,11 @@ export default function PipelinePage() {
   function logLead(event: React.FormEvent) {
     event.preventDefault();
     const jobId = nid("job");
+    const customerId = existingId || newCustomerId;
     const customer = existingId
       ? null
       : {
-          id: nid("cus"),
+          id: customerId,
           name: name.trim(),
           phone: phone.trim(),
           email: "",
@@ -47,23 +51,14 @@ export default function PipelinePage() {
           notes: "",
           sample: false,
         };
-    if (!existingId && !customer?.name) return;
-    const unit = equipment.trim()
-      ? {
-          id: nid("eq"),
-          customerId: customer?.id ?? existingId,
-          kind: "Equipment",
-          brand: equipment.trim(),
-          model: "",
-          serial: "",
-          lastServiceDate: null,
-          sample: false,
-        }
-      : null;
+    if (!customerId || (!existingId && !customer?.name)) return;
+    const unit = equipmentFromDraft(customerId, unitDraft, nid("eq"));
+    if (unitDraft && !unit) return;
     shop.logLead({
       jobId,
       customerId: existingId || null,
       customer,
+      equipmentIds: selectedUnits,
       equipment: unit,
       problem,
       leadSource,
@@ -73,7 +68,8 @@ export default function PipelinePage() {
     setName("");
     setPhone("");
     setAddress("");
-    setEquipment("");
+    setSelectedUnits([]);
+    setUnitDraft(null);
     setProblem("");
   }
 
@@ -102,7 +98,7 @@ export default function PipelinePage() {
             <option value="customer">Customer</option>
           </select>
         </Field>
-        <button type="button" onClick={() => setOpen((value) => !value)} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium hover:bg-emerald-700">
+        <button type="button" onClick={() => { setOpen((value) => !value); if (!newCustomerId) setNewCustomerId(nid("cus")); }} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium hover:bg-emerald-700">
           Log a lead
         </button>
       </div>
@@ -110,7 +106,7 @@ export default function PipelinePage() {
         <Panel className="mb-4 p-5">
           <form onSubmit={logLead} className="grid gap-3 md:grid-cols-2">
             <Field label="Existing sample customer">
-              <select className={inputClass} value={existingId} onChange={(event) => setExistingId(event.target.value)}>
+              <select className={inputClass} value={existingId} onChange={(event) => { setExistingId(event.target.value); setSelectedUnits([]); setUnitDraft(null); }}>
                 <option value="">New customer</option>
                 {state.customers.map((customer) => (
                   <option key={customer.id} value={customer.id}>{customer.name}</option>
@@ -126,9 +122,6 @@ export default function PipelinePage() {
             <Field label="Service address">
               <input className={inputClass} value={address} onChange={(event) => setAddress(event.target.value)} disabled={Boolean(existingId)} placeholder="Where the truck goes" />
             </Field>
-            <Field label="Equipment">
-              <input className={inputClass} value={equipment} onChange={(event) => setEquipment(event.target.value)} placeholder="Brand and model" />
-            </Field>
             <Field label="Lead source">
               <select className={inputClass} value={leadSource} onChange={(event) => setLeadSource(event.target.value)}>
                 {LEAD_SOURCES.map((item) => (
@@ -136,6 +129,13 @@ export default function PipelinePage() {
                 ))}
               </select>
             </Field>
+            <EquipmentPicker
+              customerId={existingId || newCustomerId}
+              selected={selectedUnits}
+              onChange={setSelectedUnits}
+              draft={unitDraft}
+              onDraft={setUnitDraft}
+            />
             <div className="md:col-span-2">
               <Field label="Problem">
                 <input className={inputClass} value={problem} onChange={(event) => setProblem(event.target.value)} required placeholder="What is wrong" />
@@ -169,7 +169,7 @@ export default function PipelinePage() {
                   </Link>
                   {job.sample ? <span className="ml-2"><SamplePill /></span> : null}
                 </td>
-                <td className="px-4 py-3 text-zinc-300">{equipmentLabel(equipmentById(state, job.equipmentId))}</td>
+                <td className="px-4 py-3 text-zinc-300">{job.equipmentIds.map((id) => equipmentLabel(equipmentById(state, id))).join(", ") || "—"}</td>
                 <td className="px-4 py-3 text-zinc-300">{job.title}</td>
                 <td className="px-4 py-3"><StagePill stage={job.stage} /></td>
                 <td className="px-4 py-3 text-zinc-400">{job.leadSource}</td>

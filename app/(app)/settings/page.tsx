@@ -48,6 +48,9 @@ export default function SettingsPage() {
           </ul>
           <p className="text-sm text-zinc-400">This GitHub repo is public. The customers in the demo are fake. Make the repo private before typing in a real customer. Vendor account numbers in the directory are the shop accounts.</p>
           <p className="text-sm text-zinc-400">Storage right now: {mode === "database" ? "Postgres" : "this browser only"}{env.demo ? ". Demo sign-in is on." : "."}</p>
+          <p className="text-sm leading-6 text-zinc-400">
+            After DATABASE_URL is saved in Vercel, open the shop once while signed in. That first request creates the tables (customers, equipment with type, year, make, model, and serial, jobs billed to the customer, job_equipment, and job_parts) and loads the sample seed if the database is empty. There is no separate migration command. The SQL is also in db/migrations/001_shop.sql.
+          </p>
           {mode === "demo" ? (
             <button
               type="button"

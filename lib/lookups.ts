@@ -1,5 +1,5 @@
 import { daysBetween } from "@/lib/format";
-import type { Customer, Equipment, ShopState } from "@/lib/types";
+import type { Customer, Equipment, Job, ShopState } from "@/lib/types";
 
 export function customerById(state: ShopState, id: string): Customer | undefined {
   return state.customers.find((customer) => customer.id === id);
@@ -20,18 +20,38 @@ export function equipmentById(state: ShopState, id: string | null): Equipment | 
 
 export function equipmentLabel(item: Equipment | undefined): string {
   if (!item) return "—";
-  return `${item.brand} ${item.model}`;
+  const year = item.year ? `${item.year} ` : "";
+  return `${year}${item.make} ${item.model}`.trim();
+}
+
+export function serviceDate(job: Job): string | null {
+  return job.completedOn ?? job.invoiceDate;
+}
+
+export function jobsForUnit(state: ShopState, equipmentId: string): Job[] {
+  return state.jobs
+    .filter((job) => job.equipmentIds.includes(equipmentId))
+    .sort((a, b) => (serviceDate(b) ?? b.createdOn).localeCompare(serviceDate(a) ?? a.createdOn));
+}
+
+export function lastServiceForUnit(state: ShopState, equipmentId: string): string | null {
+  const dates = jobsForUnit(state, equipmentId).map((job) => serviceDate(job)).filter((date): date is string => Boolean(date));
+  dates.sort();
+  return dates.at(-1) ?? null;
+}
+
+export function searchEquipment(state: ShopState, query: string): Equipment[] {
+  const needle = query.trim().toLowerCase();
+  const units = [...state.equipment].sort((a, b) => equipmentLabel(a).localeCompare(equipmentLabel(b)));
+  if (!needle) return units;
+  return units.filter((item) => item.serial.toLowerCase().includes(needle) || item.model.toLowerCase().includes(needle));
 }
 
 export function lastServiceDate(state: ShopState, customerId: string): string | null {
-  const dates: string[] = [];
-  for (const item of state.equipment) {
-    if (item.customerId === customerId && item.lastServiceDate) dates.push(item.lastServiceDate);
-  }
-  for (const job of state.jobs) {
-    if (job.customerId !== customerId) continue;
-    if (job.completedOn) dates.push(job.completedOn);
-  }
+  const dates = state.equipment
+    .filter((item) => item.customerId === customerId)
+    .map((item) => lastServiceForUnit(state, item.id))
+    .filter((date): date is string => Boolean(date));
   dates.sort();
   return dates.at(-1) ?? null;
 }

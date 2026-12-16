@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { nid } from "@/lib/actions";
+import { EquipmentPicker, equipmentFromDraft, type UnitDraft } from "@/components/equipment-picker";
 import { useShop } from "@/components/shop-provider";
 import { Field, PageHeader, Panel, SamplePill, inputClass } from "@/components/shop-ui";
 import { money } from "@/lib/format";
@@ -23,6 +24,9 @@ export default function SearchPage() {
   const [problem, setProblem] = useState("");
   const [leadSource, setLeadSource] = useState<string>("Phone call");
   const [existingId, setExistingId] = useState("");
+  const [newCustomerId] = useState(() => nid("cus"));
+  const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
+  const [unitDraft, setUnitDraft] = useState<UnitDraft | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,15 +56,22 @@ export default function SearchPage() {
   function startQuote(event: React.FormEvent) {
     event.preventDefault();
     const newJobId = nid("job");
+    const customerId = existingId || newCustomerId;
     const customer = existingId
       ? null
-      : { id: nid("cus"), name: name.trim(), phone: phone.trim(), email: "", address: address.trim(), notes: "", sample: false };
-    if (!existingId && !customer?.name) return;
+      : { id: customerId, name: name.trim(), phone: phone.trim(), email: "", address: address.trim(), notes: "", sample: false };
+    if (!customerId || (!existingId && !customer?.name)) return;
+    const unit = equipmentFromDraft(customerId, unitDraft, nid("eq"));
+    if (unitDraft && !unit) {
+      setNotice("New equipment needs a make, model, and serial number.");
+      return;
+    }
     shop.startQuote({
       jobId: newJobId,
       customerId: existingId || null,
       customer,
-      equipment: null,
+      equipmentIds: selectedUnits,
+      equipment: unit,
       problem: problem || "New quote",
       leadSource,
       today: shop.today,
@@ -117,7 +128,7 @@ export default function SearchPage() {
         {showNew ? (
           <form onSubmit={startQuote} className="mt-4 grid gap-3 md:grid-cols-2">
             <Field label="Customer">
-              <select className={inputClass} value={existingId} onChange={(event) => setExistingId(event.target.value)}>
+              <select className={inputClass} value={existingId} onChange={(event) => { setExistingId(event.target.value); setSelectedUnits([]); setUnitDraft(null); }}>
                 <option value="">New customer</option>
                 {shop.state.customers.map((customer) => (
                   <option key={customer.id} value={customer.id}>{customer.name}</option>
@@ -143,6 +154,13 @@ export default function SearchPage() {
             <Field label="Problem">
               <input className={inputClass} value={problem} onChange={(event) => setProblem(event.target.value)} placeholder="What the quote is for" />
             </Field>
+            <EquipmentPicker
+              customerId={existingId || newCustomerId}
+              selected={selectedUnits}
+              onChange={setSelectedUnits}
+              draft={unitDraft}
+              onDraft={setUnitDraft}
+            />
             <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium md:col-span-2 md:w-fit">
               Start quote
             </button>

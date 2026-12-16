@@ -30,6 +30,7 @@ const groups = [
     label: "Shop",
     items: [
       ["/customers", "Customers"],
+      ["/equipment", "Equipment"],
       ["/flips", "Flips"],
       ["/settings", "Settings"],
     ],

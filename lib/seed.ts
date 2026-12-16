@@ -241,19 +241,20 @@ const customers: Customer[] = [
 ];
 
 const equipment: Equipment[] = [
-  { id: "eq_riley_mower", customerId: "cus_riley", kind: "Zero-turn mower", brand: "Cub Cadet", model: "ZT1 42", serial: "SAMPLE-ZT-1001", lastServiceDate: "2026-09-12", sample: true },
-  { id: "eq_riley_trim", customerId: "cus_riley", kind: "Trimmer", brand: "Husqvarna", model: "128LD", serial: "SAMPLE-TR-1002", lastServiceDate: "2026-06-02", sample: true },
-  { id: "eq_jordan_mower", customerId: "cus_jordan", kind: "Mower", brand: "Toro", model: "TimeMaster", serial: "SAMPLE-TM-2001", lastServiceDate: "2026-11-01", sample: true },
-  { id: "eq_casey_hustler", customerId: "cus_casey", kind: "Zero-turn mower", brand: "Hustler", model: "Raptor", serial: "SAMPLE-RP-3001", lastServiceDate: "2025-10-20", sample: true },
-  { id: "eq_avery_blower", customerId: "cus_avery", kind: "Blower", brand: "Echo", model: "PB-580", serial: "SAMPLE-PB-4001", lastServiceDate: null, sample: true },
-  { id: "eq_morgan_jd", customerId: "cus_morgan", kind: "Riding mower", brand: "John Deere", model: "S140", serial: "SAMPLE-JD-5001", lastServiceDate: "2026-11-18", sample: true },
+  { id: "eq_riley_mower", customerId: "cus_riley", type: "Zero-turn mower", year: 2021, make: "Cub Cadet", model: "ZT1 42", serial: "SAMPLE-SN-1001", sample: true },
+  { id: "eq_riley_trim", customerId: "cus_riley", type: "String trimmer", year: 2019, make: "Husqvarna", model: "128LD", serial: "SAMPLE-SN-1002", sample: true },
+  { id: "eq_jordan_mower", customerId: "cus_jordan", type: "Walk mower", year: 2022, make: "Toro", model: "TimeMaster 30", serial: "SAMPLE-SN-2001", sample: true },
+  { id: "eq_casey_hustler", customerId: "cus_casey", type: "Zero-turn mower", year: 2018, make: "Hustler", model: "Raptor XD", serial: "SAMPLE-SN-3001", sample: true },
+  { id: "eq_avery_blower", customerId: "cus_avery", type: "Backpack blower", year: 2020, make: "Echo", model: "PB-580T", serial: "SAMPLE-SN-4001", sample: true },
+  { id: "eq_avery_mower", customerId: "cus_avery", type: "Walk mower", year: 2017, make: "Honda", model: "HRX217", serial: "SAMPLE-SN-4002", sample: true },
+  { id: "eq_morgan_jd", customerId: "cus_morgan", type: "Riding mower", year: 2023, make: "John Deere", model: "S140", serial: "SAMPLE-SN-5001", sample: true },
 ];
 
 const jobs: Job[] = [
   withMoney({
     id: "job_morgan_new",
     customerId: "cus_morgan",
-    equipmentId: "eq_morgan_jd",
+    equipmentIds: ["eq_morgan_jd"],
     title: "SAMPLE — mower will not start",
     stage: "new",
     leadSource: "Facebook",
@@ -274,7 +275,7 @@ const jobs: Job[] = [
   withMoney({
     id: "job_avery_quote",
     customerId: "cus_avery",
-    equipmentId: "eq_avery_blower",
+    equipmentIds: ["eq_avery_blower"],
     title: "SAMPLE — blower will not start",
     stage: "quoted",
     leadSource: "Phone call",
@@ -295,7 +296,7 @@ const jobs: Job[] = [
   withMoney({
     id: "job_casey_agreed",
     customerId: "cus_casey",
-    equipmentId: "eq_casey_hustler",
+    equipmentIds: ["eq_casey_hustler"],
     title: "SAMPLE — blades and deck belt",
     stage: "agreed",
     leadSource: "Repeat customer",
@@ -316,7 +317,7 @@ const jobs: Job[] = [
   withMoney({
     id: "job_jordan_booked",
     customerId: "cus_jordan",
-    equipmentId: "eq_jordan_mower",
+    equipmentIds: ["eq_jordan_mower"],
     title: "SAMPLE — blade swap",
     stage: "booked",
     leadSource: "Google",
@@ -337,8 +338,8 @@ const jobs: Job[] = [
   withMoney({
     id: "job_riley_done",
     customerId: "cus_riley",
-    equipmentId: "eq_riley_mower",
-    title: "SAMPLE — oil and filter",
+    equipmentIds: ["eq_riley_mower", "eq_riley_trim"],
+    title: "SAMPLE — mower oil and trimmer check",
     stage: "done",
     leadSource: "Facebook",
     serviceAddress: "120 N Sample St, Kearney, MO 64060",
@@ -358,7 +359,7 @@ const jobs: Job[] = [
   withMoney({
     id: "job_riley_inv",
     customerId: "cus_riley",
-    equipmentId: "eq_riley_mower",
+    equipmentIds: ["eq_riley_mower"],
     title: "SAMPLE — spindle",
     stage: "invoiced",
     leadSource: "Phone call",
@@ -379,7 +380,7 @@ const jobs: Job[] = [
   withMoney({
     id: "job_casey_inv",
     customerId: "cus_casey",
-    equipmentId: "eq_casey_hustler",
+    equipmentIds: ["eq_casey_hustler"],
     title: "SAMPLE — carburetor",
     stage: "invoiced",
     leadSource: "Marketplace",
@@ -400,7 +401,7 @@ const jobs: Job[] = [
   withMoney({
     id: "job_jordan_old",
     customerId: "cus_jordan",
-    equipmentId: "eq_jordan_mower",
+    equipmentIds: ["eq_jordan_mower"],
     title: "SAMPLE — deck belt",
     stage: "invoiced",
     leadSource: "Referral",
@@ -422,7 +423,7 @@ const jobs: Job[] = [
     {
       id: "job_avery_cash",
       customerId: "cus_avery",
-      equipmentId: "eq_avery_blower",
+      equipmentIds: ["eq_avery_mower"],
       title: "SAMPLE — blade on a walk mower",
       stage: "paid",
       leadSource: "Phone call",
@@ -446,7 +447,7 @@ const jobs: Job[] = [
     {
       id: "job_morgan_square",
       customerId: "cus_morgan",
-      equipmentId: "eq_morgan_jd",
+      equipmentIds: ["eq_morgan_jd"],
       title: "SAMPLE — tune up",
       stage: "paid",
       leadSource: "Google",
@@ -470,7 +471,7 @@ const jobs: Job[] = [
     {
       id: "job_riley_chime",
       customerId: "cus_riley",
-      equipmentId: "eq_riley_trim",
+      equipmentIds: ["eq_riley_trim"],
       title: "SAMPLE — trimmer plug",
       stage: "paid",
       leadSource: "Facebook",
@@ -494,7 +495,7 @@ const jobs: Job[] = [
     {
       id: "job_jordan_card",
       customerId: "cus_jordan",
-      equipmentId: "eq_jordan_mower",
+      equipmentIds: ["eq_jordan_mower"],
       title: "SAMPLE — fuel cap",
       stage: "paid",
       leadSource: "Repeat customer",
