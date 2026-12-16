@@ -75,7 +75,7 @@ type ShopApi = {
   convertToInvoice: (jobId: string) => void;
   reopenQuote: (jobId: string) => void;
   markPaid: (jobId: string, method: PaymentMethod) => void;
-  setJobStage: (jobId: string, stage: Stage) => void;
+  setJobStage: (jobId: string, stage: Stage, method?: PaymentMethod) => void;
   resolveApproval: (id: string, status: "approved" | "passed") => void;
   addPartToVendorDraft: (partId: string, qty: number, jobId: string | null) => void;
   markPoSent: (poId: string) => void;
@@ -129,7 +129,8 @@ function actions(commit: Commit, today: string) {
     convertToInvoice: (jobId: string) => commit((state) => convertToInvoice(state, jobId, today)),
     reopenQuote: (jobId: string) => commit((state) => reopenQuote(state, jobId)),
     markPaid: (jobId: string, method: PaymentMethod) => commit((state) => markPaid(state, jobId, method, today)),
-    setJobStage: (jobId: string, stage: Stage) => commit((state) => setJobStage(state, jobId, stage, today)),
+    setJobStage: (jobId: string, stage: Stage, method?: PaymentMethod) =>
+      commit((state) => setJobStage(state, jobId, stage, today, method)),
     resolveApproval: (id: string, status: "approved" | "passed") => commit((state) => resolveApproval(state, id, status, today)),
     addPartToVendorDraft: (partId: string, qty: number, jobId: string | null) =>
       commit((state) => addPartToVendorDraft(state, partId, qty, jobId, today)),

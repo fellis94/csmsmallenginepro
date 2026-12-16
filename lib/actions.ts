@@ -1,4 +1,4 @@
-import { priceQuote, refreshQuote } from "@/lib/money";
+import { jobBalance, priceQuote, refreshQuote } from "@/lib/money";
 import { chicagoToday, round2 } from "@/lib/format";
 import type {
   Customer,
@@ -457,21 +457,54 @@ export function markPaid(state: ShopState, jobId: string, method: PaymentMethod,
   }));
 }
 
-export function setJobStage(state: ShopState, jobId: string, stage: Stage, today: string): ShopState {
-  if (stage === "paid") return state;
-  if (stage === "done") return convertToInvoice(state, jobId, today);
+function clearLost(state: ShopState, jobId: string): ShopState {
   const job = state.jobs.find((item) => item.id === jobId);
-  if (!job || job.invoiceAmount != null) return state;
-  return mapJob(state, jobId, (current) =>
-    refreshQuote(
-      {
-        ...current,
-        stage,
-        completedOn: current.completedOn,
-      },
-      state.settings,
-    ),
-  );
+  if (!job || job.stage !== "lost") return state;
+  return mapJob(state, jobId, (current) => ({ ...current, stage: "new" }));
+}
+
+/** Move a job to `stage`, with the same quote, schedule, invoice, and payment updates as the step buttons. */
+export function setJobStage(
+  state: ShopState,
+  jobId: string,
+  stage: Stage,
+  today: string,
+  method: PaymentMethod = "cash",
+): ShopState {
+  const job = state.jobs.find((item) => item.id === jobId);
+  if (!job || job.stage === stage) return state;
+
+  if (stage === "paid") {
+    const invoiced = job.invoiceAmount == null ? convertToInvoice(state, jobId, today) : state;
+    const current = invoiced.jobs.find((item) => item.id === jobId);
+    if (!current) return invoiced;
+    if (jobBalance(current) > 0) return markPaid(invoiced, jobId, method, today);
+    if (current.stage === "paid") return invoiced;
+    return mapJob(invoiced, jobId, (item) => ({
+      ...item,
+      stage: "paid",
+      completedOn: item.completedOn ?? today,
+    }));
+  }
+
+  if (stage === "done") return convertToInvoice(state, jobId, today);
+
+  const onTheBooks = job.invoiceAmount != null || job.stage === "paid";
+  if (stage === "lost") return markLost(state, jobId);
+  if (onTheBooks) return state;
+
+  if (stage === "quoted") return buildQuote(clearLost(state, jobId), jobId);
+  if (stage === "scheduled") {
+    const ready = clearLost(state, jobId);
+    const current = ready.jobs.find((item) => item.id === jobId) ?? job;
+    return scheduleJob(ready, jobId, current.scheduledDate || today, current.scheduledTime ?? "");
+  }
+  if (stage === "working") {
+    if (job.stage === "scheduled") return startJob(state, jobId);
+    return mapJob(state, jobId, (current) => ({ ...current, stage: "working" }));
+  }
+
+  return mapJob(state, jobId, (current) => refreshQuote({ ...current, stage: "new" }, state.settings));
 }
 
 export function resolveApproval(state: ShopState, approvalId: string, status: "approved" | "passed", today: string): ShopState {

@@ -6,7 +6,8 @@ import { PartsLookupLinks } from "@/components/parts-lookup-links";
 import { usePartSuggest, type PriceHit } from "@/components/price-lookup";
 import { QuoteBreakdown } from "@/components/quote-breakdown";
 import { useShop } from "@/components/shop-provider";
-import { Field, Panel, PrimaryButton, SecondaryButton, StagePill, inputClass } from "@/components/shop-ui";
+import { StageSelect } from "@/components/stage-select";
+import { Field, Panel, PrimaryButton, SecondaryButton, inputClass } from "@/components/shop-ui";
 import { formatDate, money } from "@/lib/format";
 import { customerById, equipmentById, equipmentLabel } from "@/lib/lookups";
 import { jobBalance, priceQuote } from "@/lib/money";
@@ -24,8 +25,10 @@ export function JobCard({ job }: { job: Job }) {
     <div className="mx-auto max-w-lg">
       <Stepper stage={job.stage} />
       <div className="mb-4">
-        <div className="flex items-center gap-2">
-          <StagePill stage={job.stage} />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-40">
+            <StageSelect jobId={job.id} stage={job.stage} />
+          </div>
           <span className="text-sm text-zinc-500">{job.leadSource}</span>
         </div>
         <h1 className="mt-2 text-2xl font-bold tracking-tight">{job.title || "New job"}</h1>
