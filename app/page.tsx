@@ -1,50 +1,43 @@
-// app/page.tsx
-'use client';
-
-import Link from 'next/link';
-import { Package, Search, Users } from 'lucide-react';
+import Link from "next/link";
+import { Package, Search, Users } from "lucide-react";
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-8">
-      <div className="max-w-md w-full text-center">
-        <div className="flex justify-center mb-8">
-          <Package className="w-24 h-24 text-emerald-500" />
+    <div className="flex min-h-screen items-center justify-center bg-zinc-950 p-8">
+      <div className="w-full max-w-lg text-center">
+        <div className="mb-8 flex justify-center">
+          <Package className="h-20 w-20 text-emerald-500" />
         </div>
-        
-        <h1 className="text-6xl font-bold text-white mb-4 tracking-tighter">
-          CSM Small Engine Pro
-        </h1>
-        
-        <p className="text-2xl text-zinc-400 mb-12">
-          Parts Search • Quotes • Payments • CRM
+        <p className="text-sm font-medium uppercase tracking-[0.2em] text-emerald-400">Smithville / Kearney, MO</p>
+        <h1 className="mt-3 text-4xl font-bold tracking-tighter text-white md:text-5xl">Crafted Steel Mechanics</h1>
+        <p className="mt-4 text-xl text-zinc-400">Parts Search • Quotes • Payments • CRM</p>
+        <p className="mt-3 text-sm leading-6 text-zinc-500">
+          Mobile small-engine and motorsports service. 9 AM–5 PM, Monday through Saturday. No shop drop-off.
         </p>
-
-        <div className="flex flex-col gap-4">
+        <div className="mt-10 flex flex-col gap-4">
           <Link
             href="/search"
-            className="inline-flex items-center gap-4 bg-emerald-600 hover:bg-emerald-700 
-            text-white px-12 py-6 rounded-2xl text-2xl font-semibold 
-            transition-all active:scale-95 shadow-lg shadow-emerald-900/50"
+            className="inline-flex items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-8 py-5 text-xl font-semibold text-white shadow-lg shadow-emerald-900/50 transition-all hover:bg-emerald-700 active:scale-95"
           >
-            <Search className="w-8 h-8" />
+            <Search className="h-6 w-6" />
             Start Parts Search
           </Link>
-
           <Link
-            href="/crm"
-            className="inline-flex items-center gap-4 bg-emerald-600 hover:bg-emerald-700 
-            text-white px-12 py-6 rounded-2xl text-2xl font-semibold 
-            transition-all active:scale-95 shadow-lg shadow-emerald-900/50"
+            href="/signup"
+            className="inline-flex items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-8 py-5 text-xl font-semibold text-white shadow-lg shadow-emerald-900/50 transition-all hover:bg-emerald-700 active:scale-95"
           >
-            <Users className="w-8 h-8" />
-            CRM
+            <Users className="h-6 w-6" />
+            Create a shop
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-8 py-5 text-xl font-semibold text-white shadow-lg shadow-emerald-900/50 transition-all hover:bg-emerald-700 active:scale-95"
+          >
+            <Users className="h-6 w-6" />
+            Sign in
           </Link>
         </div>
-
-        <p className="mt-10 text-zinc-500 text-sm">
-          Connected to CSM Small Engine Pro • Built with Next.js
-        </p>
+        <p className="mt-10 text-sm text-zinc-500">Crafted Steel Mechanics Small Engine & Motorsports LLC</p>
       </div>
     </div>
   );
