@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PartsLookupLinks } from "@/components/parts-lookup-links";
-import { fillFromPriceBook } from "@/components/price-lookup";
+import { usePartSuggest, type PriceHit } from "@/components/price-lookup";
 import { QuoteBreakdown } from "@/components/quote-breakdown";
 import { useShop } from "@/components/shop-provider";
 import { Field, Panel, PrimaryButton, SecondaryButton, StagePill, inputClass } from "@/components/shop-ui";
@@ -223,101 +223,72 @@ function ShelfParts({ jobId }: { jobId: string }) {
 
 function ManualPart({ jobId }: { jobId: string }) {
   const shop = useShop();
-  const [partNumber, setPartNumber] = useState("");
-  const [description, setDescription] = useState("");
-  const [qty, setQty] = useState("1");
-  const [price, setPrice] = useState("");
-  const [priceTouched, setPriceTouched] = useState(false);
-  const [cost, setCost] = useState("");
-  const [vendorName, setVendorName] = useState("");
+  const suggest = usePartSuggest(shop.state.vendors);
+  const { draft } = suggest;
   const [saveToBook, setSaveToBook] = useState(true);
   const [orderIt, setOrderIt] = useState(false);
-  const [matchNote, setMatchNote] = useState("");
-  const [refGroups, setRefGroups] = useState<{ brand: string; numbers: string[] }[]>([]);
 
   return (
     <form
       className="space-y-3 rounded-2xl border border-zinc-800 p-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!description.trim()) return;
+        if (!draft.description.trim()) return;
         shop.addManualJobPart(jobId, {
-          partNumber,
-          description,
-          qty: Number(qty) || 1,
-          unitPrice: Number(price) || 0,
-          unitCost: cost.trim() === "" ? null : Number(cost),
-          vendorName,
+          partNumber: draft.partNumber,
+          description: draft.description,
+          qty: Number(draft.qty) || 1,
+          unitPrice: Number(draft.price) || 0,
+          unitCost: draft.cost.trim() === "" ? null : Number(draft.cost),
+          vendorName: draft.vendorName,
           saveToBook,
           orderIt,
           today: shop.today,
         });
-        setPartNumber("");
-        setDescription("");
-        setQty("1");
-        setPrice("");
-        setPriceTouched(false);
-        setCost("");
+        suggest.reset();
         setOrderIt(false);
-        setMatchNote("");
-        setRefGroups([]);
       }}
     >
       <p className="font-semibold">Add part manually</p>
       <Field label="Part number">
         <input
           className={inputClass}
-          value={partNumber}
-          onChange={(event) => setPartNumber(event.target.value)}
-          onBlur={() => {
-            void (async () => {
-              const hit = await fillFromPriceBook(partNumber, shop.state.vendors, {
-                setDescription: (value) => setDescription((current) => current || value),
-                setPrice: (value) => {
-                  if (!priceTouched) setPrice(value);
-                },
-                setCost: (value) => setCost((current) => current || value),
-                setVendorName: (value) => setVendorName((current) => current || value),
-              });
-              if (!hit) {
-                setMatchNote("");
-                setRefGroups([]);
-                return;
-              }
-              if (hit.partNumber !== partNumber.trim()) setPartNumber(hit.partNumber);
-              const matched = (hit.matchedOem ?? []).map((item) => `${item.brand} ${item.number}`.trim()).filter(Boolean);
-              setMatchNote(hit.oemFromDescription ? "OEM # from description, may be incomplete." : matched.length ? `Matched OEM ${matched.join(", ")}` : "Price from the price book.");
-              const detail = await fetch(`/api/shop/price-book?detail=${encodeURIComponent(hit.partNumber)}`);
-              const body = (await detail.json().catch(() => null)) as { crossRefs?: { brand: string; numbers: string[] }[] } | null;
-              setRefGroups(body?.crossRefs ?? []);
-            })();
+          value={draft.partNumber}
+          onChange={(event) => suggest.setPartNumber(event.target.value)}
+          onBlur={(event) => void suggest.lookupNow(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void suggest.lookupNow((event.target as HTMLInputElement).value);
+            }
           }}
         />
       </Field>
-      {matchNote ? <p className="text-sm text-emerald-300">{matchNote}</p> : null}
-      {refGroups.length ? (
+      <MatchList matches={draft.matches} onChoose={(hit) => void suggest.choose(hit)} />
+      {draft.note ? <p className="text-sm text-emerald-300">{draft.note}</p> : null}
+      {draft.refGroups.length ? (
         <div className="max-h-40 space-y-1 overflow-y-auto text-xs text-zinc-400">
-          {refGroups.map((group) => (
+          {draft.refGroups.map((group) => (
             <p key={group.brand}><span className="text-zinc-200">{group.brand}</span> {group.numbers.join(", ")}</p>
           ))}
         </div>
       ) : null}
       <Field label="Description">
-        <input className={inputClass} value={description} onChange={(event) => setDescription(event.target.value)} required />
+        <input className={inputClass} value={draft.description} onChange={(event) => suggest.setDescription(event.target.value)} required />
       </Field>
       <div className="grid grid-cols-3 gap-2">
         <Field label="Qty">
-          <input className={inputClass} inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} />
+          <input className={inputClass} inputMode="decimal" value={draft.qty} onChange={(event) => suggest.setQty(event.target.value)} />
         </Field>
         <Field label="Your price">
-          <input className={inputClass} inputMode="decimal" value={price} onChange={(event) => { setPriceTouched(true); setPrice(event.target.value); }} placeholder="0" />
+          <input className={inputClass} inputMode="decimal" value={draft.price} onChange={(event) => suggest.setPrice(event.target.value)} placeholder="0" />
         </Field>
         <Field label="Cost">
-          <input className={inputClass} inputMode="decimal" value={cost} onChange={(event) => setCost(event.target.value)} placeholder="Optional" />
+          <input className={inputClass} inputMode="decimal" value={draft.cost} onChange={(event) => suggest.setCost(event.target.value)} placeholder="Optional" />
         </Field>
       </div>
       <Field label="Vendor">
-        <input className={inputClass} value={vendorName} list="job-vendors" placeholder="Optional" onChange={(event) => setVendorName(event.target.value)} />
+        <input className={inputClass} value={draft.vendorName} list="job-vendors" placeholder="Optional" onChange={(event) => suggest.setVendorName(event.target.value)} />
         <datalist id="job-vendors">
           {shop.state.vendors.map((vendor) => (
             <option key={vendor.id} value={vendor.name} />
@@ -334,6 +305,22 @@ function ManualPart({ jobId }: { jobId: string }) {
       </label>
       <SecondaryButton type="submit">Add this part</SecondaryButton>
     </form>
+  );
+}
+
+function MatchList({ matches, onChoose }: { matches: PriceHit[]; onChoose: (hit: PriceHit) => void }) {
+  if (!matches.length) return null;
+  return (
+    <ul className="overflow-hidden rounded-xl border border-zinc-700">
+      {matches.map((hit) => (
+        <li key={`${hit.partNumber}-${hit.description}`}>
+          <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-zinc-800" onMouseDown={(event) => event.preventDefault()} onClick={() => onChoose(hit)}>
+            <span className="font-medium">{hit.partNumber}</span> · {hit.description}
+            {hit.matchedOem?.length ? <span className="block text-xs text-zinc-400">OEM {hit.matchedOem.map((item) => `${item.brand} ${item.number}`).join(", ")}</span> : null}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

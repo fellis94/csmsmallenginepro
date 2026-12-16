@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { EditableField } from "@/components/editable";
-import { fillFromPriceBook } from "@/components/price-lookup";
+import { searchPriceBook, usePartSuggest } from "@/components/price-lookup";
+import { exactPriceHits } from "@/lib/price-match";
 import { PartsLookupLinks } from "@/components/parts-lookup-links";
 import { useShop } from "@/components/shop-provider";
 import { StagePill } from "@/components/shop-ui";
@@ -218,7 +219,23 @@ function LineEditor({ job, part }: { job: Job; part: JobPart }) {
   const locked = job.stage === "paid";
   return (
     <div className="grid gap-2 rounded-xl border border-zinc-800 p-3 md:grid-cols-5">
-      <EditableField label="Part #" value={part.partNumber} onSave={(next) => { if (locked) return "Paid jobs stay as they were."; shop.updateJobLine(job.id, part.id, { partNumber: next }); return null; }} />
+      <EditableField label="Part #" value={part.partNumber} onSave={(next) => {
+        if (locked) return "Paid jobs stay as they were.";
+        void (async () => {
+          const hits = exactPriceHits(await searchPriceBook(next), next);
+          if (hits.length === 1) {
+            shop.updateJobLine(job.id, part.id, {
+              partNumber: hits[0].partNumber,
+              description: hits[0].description,
+              unitPrice: hits[0].sellPrice,
+              unitCost: hits[0].dealerCost,
+            });
+            return;
+          }
+          shop.updateJobLine(job.id, part.id, { partNumber: next });
+        })();
+        return null;
+      }} />
       <EditableField label="Description" required value={part.description} onSave={(next) => { if (locked) return "Paid jobs stay as they were."; if (!next.trim()) return "Description is required."; shop.updateJobLine(job.id, part.id, { description: next }); return null; }} />
       <EditableField label="Qty" kind="number" value={String(part.qty)} onSave={(next) => { if (locked) return "Paid jobs stay as they were."; shop.updateJobLine(job.id, part.id, { qty: Number(next) }); return null; }} />
       <EditableField label="Price" kind="number" value={String(part.unitPrice)} onSave={(next) => { if (locked) return "Paid jobs stay as they were."; shop.updateJobLine(job.id, part.id, { unitPrice: Number(next) }); return null; }} />
@@ -229,56 +246,66 @@ function LineEditor({ job, part }: { job: Job; part: JobPart }) {
 
 function AddLine({ jobId, locked }: { jobId: string; locked: boolean }) {
   const shop = useShop();
-  const [partNumber, setPartNumber] = useState("");
-  const [description, setDescription] = useState("");
-  const [qty, setQty] = useState("1");
-  const [price, setPrice] = useState("");
-  const [priceTouched, setPriceTouched] = useState(false);
+  const suggest = usePartSuggest(shop.state.vendors);
+  const { draft } = suggest;
   if (locked) return null;
   return (
     <form
-      className="grid gap-2 md:grid-cols-5"
+      className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!description.trim()) return;
+        if (!draft.description.trim()) return;
         shop.addManualJobPart(jobId, {
-          partNumber,
-          description,
-          qty: Number(qty) || 1,
-          unitPrice: Number(price) || 0,
-          unitCost: null,
-          vendorName: "",
+          partNumber: draft.partNumber,
+          description: draft.description,
+          qty: Number(draft.qty) || 1,
+          unitPrice: Number(draft.price) || 0,
+          unitCost: draft.cost.trim() === "" ? null : Number(draft.cost),
+          vendorName: draft.vendorName,
           saveToBook: false,
           orderIt: false,
           today: shop.today,
         });
-        setPartNumber("");
-        setDescription("");
-        setQty("1");
-        setPrice("");
-        setPriceTouched(false);
+        suggest.reset();
       }}
     >
-      <input
-        value={partNumber}
-        onChange={(event) => setPartNumber(event.target.value)}
-        onBlur={() => {
-          void fillFromPriceBook(partNumber, shop.state.vendors, {
-            setDescription: (value) => setDescription((current) => current || value),
-            setPrice: (value) => {
-              if (!priceTouched) setPrice(value);
-            },
-            setCost: () => undefined,
-            setVendorName: () => undefined,
-          });
-        }}
-        placeholder="Part #"
-        className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
-      />
-      <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Description" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
-      <input value={qty} onChange={(event) => setQty(event.target.value)} placeholder="Qty" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
-      <input value={price} onChange={(event) => { setPriceTouched(true); setPrice(event.target.value); }} placeholder="Price" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
-      <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-medium">Add line</button>
+      <div className="grid gap-2 md:grid-cols-5">
+        <input
+          aria-label="Part #"
+          value={draft.partNumber}
+          onChange={(event) => suggest.setPartNumber(event.target.value)}
+          onBlur={(event) => void suggest.lookupNow(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void suggest.lookupNow((event.target as HTMLInputElement).value);
+            }
+          }}
+          placeholder="Part #"
+          className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
+        />
+        <input aria-label="Description" value={draft.description} onChange={(event) => suggest.setDescription(event.target.value)} placeholder="Description" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+        <input aria-label="Qty" value={draft.qty} onChange={(event) => suggest.setQty(event.target.value)} placeholder="Qty" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+        <input aria-label="Price" value={draft.price} onChange={(event) => suggest.setPrice(event.target.value)} placeholder="Price" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+        <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-medium">Add line</button>
+      </div>
+      <div className="grid gap-2 md:grid-cols-2">
+        <input aria-label="Cost" value={draft.cost} onChange={(event) => suggest.setCost(event.target.value)} placeholder="Cost" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+        <input aria-label="Vendor" value={draft.vendorName} onChange={(event) => suggest.setVendorName(event.target.value)} placeholder="Vendor" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+      </div>
+      {draft.matches.length ? (
+        <ul className="overflow-hidden rounded-xl border border-zinc-700">
+          {draft.matches.map((hit) => (
+            <li key={`${hit.partNumber}-${hit.description}`}>
+              <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-zinc-800" onMouseDown={(event) => event.preventDefault()} onClick={() => void suggest.choose(hit)}>
+                {hit.partNumber} · {hit.description}
+                {hit.matchedOem?.length ? <span className="block text-xs text-zinc-400">OEM {hit.matchedOem.map((item) => `${item.brand} ${item.number}`).join(", ")}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {draft.note ? <p className="text-sm text-emerald-300">{draft.note}</p> : null}
     </form>
   );
 }

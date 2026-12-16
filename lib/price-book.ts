@@ -41,12 +41,16 @@ export type PriceMatch = {
 
 const BATCH_LIMIT = 400;
 
-export async function lookupPriceBook(user: { id: string; email: string }, query: string): Promise<{ count: number; matches: PriceMatch[] }> {
+export async function lookupPriceBook(user: { id: string; email: string }, query: string): Promise<{ count: number; crossRefCount?: number; matches: PriceMatch[] }> {
   const q = query.trim();
   return withShopDb(user, async (sql, shopId) => {
     const counted = await sql`SELECT COUNT(*)::int AS n FROM price_book WHERE shop_id = ${shopId}`;
     const count = Number((counted[0] as { n?: number | string } | undefined)?.n ?? 0);
-    if (!q) return { count, matches: [] };
+    if (!q) {
+      const refs = await sql`SELECT COUNT(*)::int AS n FROM part_cross_refs WHERE shop_id = ${shopId}`;
+      const crossRefCount = Number((refs[0] as { n?: number | string } | undefined)?.n ?? 0);
+      return { count, crossRefCount, matches: [] };
+    }
     const state = await loadShopForUser(user);
     const split = splitBrandQuery(q);
     const allowPrefix = split.key.length >= 2;

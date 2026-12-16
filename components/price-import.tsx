@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShop } from "@/components/shop-provider";
 import { Field, inputClass } from "@/components/shop-ui";
 import { PRICE_FIELDS, ROTARY_COLUMNS, guessColumnMap, type PriceField } from "@/lib/price-columns";
@@ -23,6 +23,16 @@ export function PriceImport() {
   const [error, setError] = useState("");
   const [totals, setTotals] = useState<Totals | null>(null);
   const [savedCount, setSavedCount] = useState<number | null>(null);
+  const [crossRefCount, setCrossRefCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const response = await fetch("/api/shop/price-book?q=");
+      const body = (await response.json().catch(() => null)) as { count?: number; crossRefCount?: number } | null;
+      if (body?.count != null) setSavedCount(body.count);
+      if (body?.crossRefCount != null) setCrossRefCount(body.crossRefCount);
+    })();
+  }, []);
 
   async function readFile(file: File) {
     setError("");
@@ -100,8 +110,9 @@ export function PriceImport() {
     setTotals(sum);
     setProgress("");
     const countResponse = await fetch("/api/shop/price-book?q=");
-    const countBody = (await countResponse.json().catch(() => null)) as { count?: number } | null;
+    const countBody = (await countResponse.json().catch(() => null)) as { count?: number; crossRefCount?: number } | null;
     if (countBody?.count != null) setSavedCount(countBody.count);
+    if (countBody?.crossRefCount != null) setCrossRefCount(countBody.crossRefCount);
   }
 
   return (
@@ -191,11 +202,16 @@ export function PriceImport() {
           </button>
         </>
       ) : null}
+      {savedCount != null ? (
+        <p className="text-sm text-zinc-400">
+          {savedCount.toLocaleString()} prices saved for this shop.
+          {crossRefCount != null ? ` ${crossRefCount.toLocaleString()} cross-references saved.` : ""}
+        </p>
+      ) : null}
       {error ? <p className="text-sm text-red-300">{error}</p> : null}
       {totals ? (
         <div className="rounded-xl border border-zinc-800 p-3 text-sm">
           <p>Added {totals.added.toLocaleString()}. Updated {totals.updated.toLocaleString()}. Skipped {totals.skipped.toLocaleString()}. Blank prices {totals.blankPrices.toLocaleString()}. Discontinued kept {totals.discontinued.toLocaleString()}. Errors {totals.errors.length.toLocaleString()}.</p>
-          {savedCount != null ? <p className="text-zinc-400">{savedCount.toLocaleString()} prices saved for this shop.</p> : null}
           {totals.errors.slice(0, 8).map((item) => (
             <p key={`${item.row}-${item.message}`} className="text-amber-200">Row {item.row}: {item.message}</p>
           ))}
