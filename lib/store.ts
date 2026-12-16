@@ -21,15 +21,19 @@ function client() {
 
 type Sql = NonNullable<ReturnType<typeof client>>;
 
-const TEST_ACCOUNT_SQL = `lower(email) IN ('shop-alpha-check@example.com', 'shop-beta-check@example.com')`;
-
 function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 
-async function deletePreviewTestAccounts(sql: Sql) {
-  const applied = await sql`SELECT id FROM schema_migrations WHERE id = '004_delete_preview_test_accounts'`;
+function emailListSql(emails: string[]): string {
+  const safe = emails.filter((email) => /^[a-z0-9.@+-]+$/.test(email));
+  return `lower(email) IN (${safe.map((email) => `'${email}'`).join(", ")})`;
+}
+
+async function deleteAuthAccounts(sql: Sql, migrationId: string, emails: string[], shopNames: string[]) {
+  const applied = await sql`SELECT id FROM schema_migrations WHERE id = ${migrationId}`;
   if (applied.length > 0) return;
+  const match = emailListSql(emails);
   const authTable = await sql`SELECT to_regclass('neon_auth.user') AS name`;
   const authExists = Boolean((authTable[0] as { name?: string | null } | undefined)?.name);
   try {
@@ -37,12 +41,13 @@ async function deletePreviewTestAccounts(sql: Sql) {
       await sql.query(
         `DELETE FROM shops WHERE id IN (
            SELECT shop_id FROM shop_members
-           WHERE user_id IN (SELECT id::text FROM neon_auth."user" WHERE ${TEST_ACCOUNT_SQL})
+           WHERE user_id IN (SELECT id::text FROM neon_auth."user" WHERE ${match})
          )`,
       );
     }
-    if (await tableExists(sql, "shops")) {
-      await sql`DELETE FROM shops WHERE name IN ('Shop Alpha Check', 'Shop Beta Check')`;
+    if (shopNames.length > 0 && (await tableExists(sql, "shops"))) {
+      const names = shopNames.map((name) => `'${name.replace(/'/g, "''")}'`).join(", ");
+      await sql.query(`DELETE FROM shops WHERE name IN (${names})`);
     }
     if (authExists) {
       const refs = await sql`
@@ -57,35 +62,30 @@ async function deletePreviewTestAccounts(sql: Sql) {
       for (const ref of refs as { schema: string; table_name: string; column_name: string }[]) {
         await sql.query(
           `DELETE FROM ${quoteIdent(ref.schema)}.${quoteIdent(ref.table_name)}
-           WHERE ${quoteIdent(ref.column_name)}::text IN (SELECT id::text FROM neon_auth."user" WHERE ${TEST_ACCOUNT_SQL})`,
+           WHERE ${quoteIdent(ref.column_name)}::text IN (SELECT id::text FROM neon_auth."user" WHERE ${match})`,
         );
       }
       const verification = await sql`SELECT to_regclass('neon_auth.verification') AS name`;
       if ((verification[0] as { name?: string | null } | undefined)?.name) {
-        await sql.query(
-          `DELETE FROM neon_auth.verification WHERE lower(identifier) IN ('shop-alpha-check@example.com', 'shop-beta-check@example.com')`,
-        );
+        await sql.query(`DELETE FROM neon_auth.verification WHERE ${match.replace("lower(email)", "lower(identifier)")}`);
       }
-      await sql.query(`DELETE FROM neon_auth."user" WHERE ${TEST_ACCOUNT_SQL}`);
+      await sql.query(`DELETE FROM neon_auth."user" WHERE ${match}`);
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not delete the preview test accounts.";
+    const message = error instanceof Error ? error.message : "Could not delete preview accounts.";
     console.error(message.replace(/postgres(?:ql)?:\/\/\S+/gi, "postgres://[redacted]"));
   }
   let authLeft = 0;
   if (authExists) {
     try {
-      const left = await sql.query(`SELECT COUNT(*)::int AS n FROM neon_auth."user" WHERE ${TEST_ACCOUNT_SQL}`);
+      const left = await sql.query(`SELECT COUNT(*)::int AS n FROM neon_auth."user" WHERE ${match}`);
       authLeft = Number((left[0] as { n?: number | string } | undefined)?.n ?? 0);
     } catch {
       authLeft = 1;
     }
   }
-  const named = (await tableExists(sql, "shops"))
-    ? Number(((await sql`SELECT COUNT(*)::int AS n FROM shops WHERE name IN ('Shop Alpha Check', 'Shop Beta Check')`)[0] as { n?: number | string }).n ?? 0)
-    : 0;
-  if (authLeft === 0 && named === 0) {
-    await sql`INSERT INTO schema_migrations (id) VALUES ('004_delete_preview_test_accounts') ON CONFLICT (id) DO NOTHING`;
+  if (authLeft === 0) {
+    await sql`INSERT INTO schema_migrations (id) VALUES (${migrationId}) ON CONFLICT (id) DO NOTHING`;
   }
 }
 
@@ -104,7 +104,13 @@ export async function migrate(sql: Sql = client()!) {
     }
     await sql`INSERT INTO schema_migrations (id) VALUES (${WIPE_MIGRATION_ID}) ON CONFLICT (id) DO NOTHING`;
   }
-  await deletePreviewTestAccounts(sql);
+  await deleteAuthAccounts(
+    sql,
+    "004_delete_preview_test_accounts",
+    ["shop-alpha-check@example.com", "shop-beta-check@example.com"],
+    ["Shop Alpha Check", "Shop Beta Check"],
+  );
+  await deleteAuthAccounts(sql, "005_delete_preview_signin_check", ["preview-signin-check@example.com"], []);
   const statements = MIGRATION_STATEMENTS.slice(1);
   for (const statement of statements.filter((item) => !item.startsWith("CREATE INDEX"))) {
     await sql.query(statement);
