@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { StageSelect } from "@/components/stage-select";
 import { useShop } from "@/components/shop-provider";
-import { StagePill } from "@/components/shop-ui";
 import { formatDate, money } from "@/lib/format";
 import { customerById, equipmentById, equipmentLabel, jobNumber } from "@/lib/lookups";
 import { jobBalance, priceQuote } from "@/lib/money";
@@ -142,7 +142,7 @@ export function JobsDesktop() {
                     <td className="px-3 py-3 text-zinc-300">{customer?.phone || "—"}</td>
                     <td className="px-3 py-3 text-zinc-300">{units.map((unit) => `${equipmentLabel(unit)}${unit.serial ? ` · ${unit.serial}` : ""}`).join(", ") || "—"}</td>
                     <td className="px-3 py-3"><Link href={`/pipeline/${job.id}`} className="hover:text-emerald-300">{job.title}</Link></td>
-                    <td className="px-3 py-3"><StagePill stage={job.stage} /></td>
+                    <td className="px-3 py-3"><StageSelect jobId={job.id} stage={job.stage} className="h-8 w-[9.5rem] px-2 text-xs" /></td>
                     <td className="px-3 py-3 text-zinc-300">{job.scheduledDate ? formatDate(job.scheduledDate) : "—"}</td>
                     <td className="px-3 py-3">{money(total)}</td>
                     <td className="px-3 py-3">{money(balance)}</td>
@@ -163,11 +163,14 @@ export function JobsDesktop() {
                 {rows.filter((job) => job.stage === item).map((job) => {
                   const customer = customerById(state, job.customerId);
                   return (
-                    <Link key={job.id} href={`/pipeline/${job.id}`} className="block rounded-xl border border-zinc-800 bg-zinc-950 p-2 hover:border-emerald-700">
-                      <p className="text-sm font-semibold">{customer?.name ?? "Job"}</p>
-                      <p className="truncate text-xs text-zinc-400">{job.title}</p>
-                      <p className="mt-1 font-mono text-[10px] text-zinc-500">{jobNumber(job)}</p>
-                    </Link>
+                    <div key={job.id} className="rounded-xl border border-zinc-800 bg-zinc-950 p-2">
+                      <StageSelect jobId={job.id} stage={job.stage} className="h-8 px-2 text-xs" />
+                      <Link href={`/pipeline/${job.id}`} className="mt-2 block hover:text-emerald-300">
+                        <p className="text-sm font-semibold">{customer?.name ?? "Job"}</p>
+                        <p className="truncate text-xs text-zinc-400">{job.title}</p>
+                        <p className="mt-1 font-mono text-[10px] text-zinc-500">{jobNumber(job)}</p>
+                      </Link>
+                    </div>
                   );
                 })}
               </div>

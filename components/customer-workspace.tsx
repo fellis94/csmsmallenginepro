@@ -8,6 +8,7 @@ import { searchPriceBook, usePartSuggest } from "@/components/price-lookup";
 import { exactPriceHits } from "@/lib/price-match";
 import { PartsLookupLinks } from "@/components/parts-lookup-links";
 import { useShop } from "@/components/shop-provider";
+import { StageSelect } from "@/components/stage-select";
 import { StagePill } from "@/components/shop-ui";
 import { formatDate, money } from "@/lib/format";
 import { equipmentLabel, jobNumber, jobsForUnit, lastServiceForUnit, serviceDate } from "@/lib/lookups";
@@ -169,7 +170,9 @@ function JobEditor({ job, units, onDeleted }: { job: Job; units: Equipment[]; on
           <p className="font-mono text-xs text-zinc-500">Job {jobNumber(job)}</p>
           <h2 className="text-xl font-semibold">{job.title}</h2>
         </div>
-        <StagePill stage={job.stage} />
+        <div className="w-44">
+          <StageSelect jobId={job.id} stage={job.stage} />
+        </div>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <EditableField label="Problem" required value={job.title} onSave={(next) => { if (!next.trim()) return "Problem is required."; shop.updateJob(job.id, { title: next }); return null; }} />
