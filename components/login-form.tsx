@@ -34,7 +34,7 @@ export function LoginForm({ demo, setupError, nextPath }: { demo: boolean; setup
         <p className="mt-2 text-sm leading-6 text-zinc-400">One owner login. Customer records stay behind this page.</p>
         {demo ? (
           <p className="mt-4 rounded-2xl border border-amber-900/70 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
-            Demo mode. Password is <span className="font-semibold">demo-shop</span>. Set CRM_PASSWORD in Vercel to replace it. The data inside is sample data.
+            Preview sign-in. Password is <span className="font-semibold">demo-shop</span> until CRM_PASSWORD is set. Production will not accept this password.
           </p>
         ) : null}
         {error ? <p className="mt-4 text-sm text-red-300">{error}</p> : null}

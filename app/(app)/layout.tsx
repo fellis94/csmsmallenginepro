@@ -2,7 +2,7 @@ import { ShopShell } from "@/components/shop-shell";
 import { authConfig } from "@/lib/auth";
 import { createSeed } from "@/lib/seed";
 import { readSession } from "@/lib/session";
-import { loadShop } from "@/lib/store";
+import { databaseUrl, loadShop } from "@/lib/store";
 import type { ShopState } from "@/lib/types";
 import { redirect } from "next/navigation";
 
@@ -14,12 +14,15 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   let mode: "demo" | "database" = "demo";
   let initial: ShopState = createSeed();
   let dbError = "";
-  if (process.env.DATABASE_URL) {
+  if (databaseUrl()) {
     try {
       initial = await loadShop();
       mode = "database";
     } catch (error) {
-      dbError = error instanceof Error ? error.message : "The database could not be reached.";
+      dbError = (error instanceof Error ? error.message : "The database could not be reached.").replace(
+        /postgres(?:ql)?:\/\/\S+/gi,
+        "postgres://[redacted]",
+      );
     }
   }
 

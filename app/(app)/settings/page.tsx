@@ -43,7 +43,7 @@ export default function SettingsPage() {
           <p className="text-sm text-zinc-400">Add these in the Vercel project settings for csmsmallenginepro. Put them on Preview before Production. Production stays on main until this branch is approved.</p>
           <ul className="space-y-2 text-sm text-zinc-300">
             <li><code className="text-emerald-300">DATABASE_URL</code> — Postgres connection string from Vercel Storage (Neon). {env.database ? "Set." : "Not set. The shop is using sample data in this browser."}</li>
-            <li><code className="text-emerald-300">CRM_PASSWORD</code> — the password for the owner sign-in. {env.passwordSet ? "Set." : "Not set. The demo password on the sign-in page still works."}</li>
+            <li><code className="text-emerald-300">CRM_PASSWORD</code> — the password for the owner sign-in. {env.passwordSet ? "Set." : env.demo ? "Not set. This preview still accepts demo-shop. Production will not." : "Not set. Sign-in stays closed until you add it."}</li>
             <li><code className="text-emerald-300">CRM_SESSION_SECRET</code> — a long random string that signs the login cookie. Required once CRM_PASSWORD is set. {env.sessionSecretSet ? "Set." : "Not set."}</li>
           </ul>
           <p className="text-sm text-zinc-400">This GitHub repo is public. The customers in the demo are fake. Make the repo private before typing in a real customer. Vendor account numbers in the directory are the shop accounts.</p>

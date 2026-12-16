@@ -4,8 +4,16 @@ import { isShopState } from "@/lib/guard";
 import { createSeed } from "@/lib/seed";
 import type { ShopState } from "@/lib/types";
 
+export function databaseUrl(): string | null {
+  for (const name of ["DATABASE_URL", "POSTGRES_URL", "DATABASE_URL_UNPOOLED"]) {
+    const trimmed = process.env[name]?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
 function client() {
-  const url = process.env.DATABASE_URL;
+  const url = databaseUrl();
   if (!url) return null;
   return neon(url);
 }
@@ -54,6 +62,20 @@ async function syncTables(sql: Sql, state: ShopState) {
   }
 }
 
+async function customerCount(sql: Sql): Promise<number> {
+  const rows = await sql`SELECT COUNT(*)::int AS n FROM customers`;
+  const count = (rows[0] as { n?: number | string } | undefined)?.n ?? 0;
+  return Number(count);
+}
+
+/** Create tables if needed, then load the shop. Sample rows are inserted only when the database has no shop record and no customers. */
+export async function ensureShopDatabase(): Promise<void> {
+  const sql = client();
+  if (!sql) return;
+  await migrate(sql);
+  await loadShop();
+}
+
 export async function loadShop(): Promise<ShopState> {
   const sql = client();
   if (!sql) return createSeed();
@@ -61,13 +83,18 @@ export async function loadShop(): Promise<ShopState> {
   const rows = await sql`SELECT document FROM shop_document WHERE id = 'shop'`;
   const row = rows[0] as { document?: unknown } | undefined;
   const document = row ? (typeof row.document === "string" ? JSON.parse(row.document) : row.document) : null;
-  if (!isShopState(document)) {
-    const seed = createSeed();
-    await saveShop(seed);
-    return seed;
+  if (isShopState(document)) {
+    if ((await customerCount(sql)) === 0 && document.customers.length > 0) {
+      await syncTables(sql, document);
+    }
+    return document;
   }
-  await syncTables(sql, document);
-  return document;
+  if ((await customerCount(sql)) > 0) {
+    throw new Error("The shop record is missing, and the database already has customers. Sample data was not loaded.");
+  }
+  const seed = createSeed();
+  await saveShop(seed);
+  return seed;
 }
 
 export async function saveShop(state: ShopState): Promise<void> {

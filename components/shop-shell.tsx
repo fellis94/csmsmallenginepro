@@ -127,7 +127,7 @@ function Frame({ children }: { children: React.ReactNode }) {
               </p>
             ) : (
               <p className="mb-4 rounded-2xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">
-                Saved to the shop database.
+                Saved in Postgres. A reload keeps what you changed.
               </p>
             )}
             {error ? <p className="mb-4 rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</p> : null}

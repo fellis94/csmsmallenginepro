@@ -8,9 +8,18 @@ export type AuthConfig =
   | { ok: true; password: string; secret: string; demo: boolean }
   | { ok: false; error: string };
 
+function envValue(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
+export function isProductionDeployment(): boolean {
+  return envValue("VERCEL_ENV") === "production";
+}
+
 export function authConfig(): AuthConfig {
-  const password = process.env.CRM_PASSWORD;
-  const secret = process.env.CRM_SESSION_SECRET;
+  const password = envValue("CRM_PASSWORD");
+  const secret = envValue("CRM_SESSION_SECRET");
   if (password) {
     if (!secret) {
       return {
@@ -19,6 +28,12 @@ export function authConfig(): AuthConfig {
       };
     }
     return { ok: true, password, secret, demo: false };
+  }
+  if (isProductionDeployment()) {
+    return {
+      ok: false,
+      error: "Production sign-in is locked until CRM_PASSWORD is set in the Vercel project. The demo password does not work on production.",
+    };
   }
   return { ok: true, password: DEMO_PASSWORD, secret: secret || DEMO_SECRET, demo: true };
 }

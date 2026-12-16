@@ -1,6 +1,6 @@
 import { readSession } from "@/lib/session";
 import { createSeed } from "@/lib/seed";
-import { loadShop } from "@/lib/store";
+import { databaseUrl, loadShop } from "@/lib/store";
 import { searchCatalog } from "@/lib/vendors";
 import { NextResponse } from "next/server";
 
@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { query?: unknown } | null;
   const query = typeof body?.query === "string" ? body.query : "";
   try {
-    const state = process.env.DATABASE_URL ? await loadShop() : createSeed();
+    const state = databaseUrl() ? await loadShop() : createSeed();
     const results = await searchCatalog(state.parts, query);
     return NextResponse.json({
       results,
