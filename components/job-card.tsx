@@ -232,6 +232,8 @@ function ManualPart({ jobId }: { jobId: string }) {
   const [vendorName, setVendorName] = useState("");
   const [saveToBook, setSaveToBook] = useState(true);
   const [orderIt, setOrderIt] = useState(false);
+  const [matchNote, setMatchNote] = useState("");
+  const [refGroups, setRefGroups] = useState<{ brand: string; numbers: string[] }[]>([]);
 
   return (
     <form
@@ -257,6 +259,8 @@ function ManualPart({ jobId }: { jobId: string }) {
         setPriceTouched(false);
         setCost("");
         setOrderIt(false);
+        setMatchNote("");
+        setRefGroups([]);
       }}
     >
       <p className="font-semibold">Add part manually</p>
@@ -266,17 +270,38 @@ function ManualPart({ jobId }: { jobId: string }) {
           value={partNumber}
           onChange={(event) => setPartNumber(event.target.value)}
           onBlur={() => {
-            void fillFromPriceBook(partNumber, shop.state.vendors, {
-              setDescription: (value) => setDescription((current) => current || value),
-              setPrice: (value) => {
-                if (!priceTouched) setPrice(value);
-              },
-              setCost: (value) => setCost((current) => current || value),
-              setVendorName: (value) => setVendorName((current) => current || value),
-            });
+            void (async () => {
+              const hit = await fillFromPriceBook(partNumber, shop.state.vendors, {
+                setDescription: (value) => setDescription((current) => current || value),
+                setPrice: (value) => {
+                  if (!priceTouched) setPrice(value);
+                },
+                setCost: (value) => setCost((current) => current || value),
+                setVendorName: (value) => setVendorName((current) => current || value),
+              });
+              if (!hit) {
+                setMatchNote("");
+                setRefGroups([]);
+                return;
+              }
+              if (hit.partNumber !== partNumber.trim()) setPartNumber(hit.partNumber);
+              const matched = (hit.matchedOem ?? []).map((item) => `${item.brand} ${item.number}`.trim()).filter(Boolean);
+              setMatchNote(hit.oemFromDescription ? "OEM # from description, may be incomplete." : matched.length ? `Matched OEM ${matched.join(", ")}` : "Price from the price book.");
+              const detail = await fetch(`/api/shop/price-book?detail=${encodeURIComponent(hit.partNumber)}`);
+              const body = (await detail.json().catch(() => null)) as { crossRefs?: { brand: string; numbers: string[] }[] } | null;
+              setRefGroups(body?.crossRefs ?? []);
+            })();
           }}
         />
       </Field>
+      {matchNote ? <p className="text-sm text-emerald-300">{matchNote}</p> : null}
+      {refGroups.length ? (
+        <div className="max-h-40 space-y-1 overflow-y-auto text-xs text-zinc-400">
+          {refGroups.map((group) => (
+            <p key={group.brand}><span className="text-zinc-200">{group.brand}</span> {group.numbers.join(", ")}</p>
+          ))}
+        </div>
+      ) : null}
       <Field label="Description">
         <input className={inputClass} value={description} onChange={(event) => setDescription(event.target.value)} required />
       </Field>

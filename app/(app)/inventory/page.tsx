@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useShop } from "@/components/shop-provider";
+import { CrossRefImport } from "@/components/crossref-import";
 import { PriceImport } from "@/components/price-import";
 import { PageHeader, Panel, SamplePill } from "@/components/shop-ui";
 import { money } from "@/lib/format";
@@ -20,6 +21,7 @@ export default function InventoryPage() {
       />
       <Panel className="mb-4 p-5">
         <PriceImport />
+        <CrossRefImport />
       </Panel>
       <Panel className="mb-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
