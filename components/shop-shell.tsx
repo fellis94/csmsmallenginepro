@@ -1,5 +1,6 @@
 "use client";
 
+import { signOutAction } from "@/lib/auth/actions";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShopProvider, useShop, type ShopEnv } from "@/components/shop-provider";
@@ -76,12 +77,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  const { env, mode, error } = useShop();
+  const { state, error } = useShop();
   const pathname = usePathname();
 
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/";
+    await signOutAction();
   }
 
   return (
@@ -89,9 +89,9 @@ function Frame({ children }: { children: React.ReactNode }) {
       <div className="md:grid md:grid-cols-[220px_1fr]">
         <aside className="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-zinc-800 px-3 py-5 md:flex">
           <Link href="/today" className="mb-6 block px-2">
-            <p className="text-sm font-semibold leading-tight">Crafted Steel</p>
+            <p className="text-sm font-semibold leading-tight">{state.settings.shopName || "Your shop"}</p>
             <p className="text-xs text-emerald-400">Shop</p>
-            <p className="mt-1 text-[11px] leading-4 text-zinc-500">Mobile · Mon–Sat 9–5</p>
+            <p className="mt-1 text-[11px] leading-4 text-zinc-500">{state.settings.hoursLabel || "Set hours in Settings"}</p>
           </Link>
           <NavLinks />
           <button type="button" onClick={logout} className="mt-auto px-2 pt-6 text-left text-sm text-zinc-500 hover:text-white">
@@ -117,19 +117,9 @@ function Frame({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">
-            {env.dbError ? (
-              <p className="mb-4 rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200">
-                DATABASE_URL is set, but the database could not be reached ({env.dbError}). Showing sample data that will not be saved.
-              </p>
-            ) : mode === "demo" ? (
-              <p className="mb-4 rounded-2xl border border-amber-900/70 bg-amber-950/30 px-4 py-3 text-sm text-amber-100">
-                Sample shop. Every customer, price, and order is fake. Changes stay in this browser until DATABASE_URL is set.
-              </p>
-            ) : (
-              <p className="mb-4 rounded-2xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">
-                Saved in Postgres. A reload keeps what you changed.
-              </p>
-            )}
+            <p className="mb-4 rounded-2xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">
+              Saved in Postgres for this account only. A reload keeps what you changed.
+            </p>
             {error ? <p className="mb-4 rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</p> : null}
             {children}
           </div>
@@ -140,18 +130,16 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 export function ShopShell({
-  mode,
   initial,
   env,
   children,
 }: {
-  mode: "demo" | "database";
   initial: ShopState;
   env: ShopEnv;
   children: React.ReactNode;
 }) {
   return (
-    <ShopProvider mode={mode} initial={initial} env={env}>
+    <ShopProvider initial={initial} env={env}>
       <Frame>{children}</Frame>
     </ShopProvider>
   );

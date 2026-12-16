@@ -517,7 +517,7 @@ const jobs: Job[] = [
   ),
 ];
 
-const vendors: Vendor[] = [
+export const craftedSteelVendors: Vendor[] = [
   {
     id: "rotary",
     name: "Rotary Corporation",
@@ -886,7 +886,7 @@ export function createSeed(): ShopState {
     equipment,
     jobs,
     parts,
-    vendors,
+    vendors: craftedSteelVendors,
     purchaseOrders,
     flips,
     approvals,

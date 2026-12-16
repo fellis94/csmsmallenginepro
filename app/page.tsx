@@ -23,11 +23,18 @@ export default function HomePage() {
             Start Parts Search
           </Link>
           <Link
-            href="/today"
+            href="/signup"
             className="inline-flex items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-8 py-5 text-xl font-semibold text-white shadow-lg shadow-emerald-900/50 transition-all hover:bg-emerald-700 active:scale-95"
           >
             <Users className="h-6 w-6" />
-            Open the shop
+            Create a shop
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center gap-3 rounded-2xl bg-emerald-600 px-8 py-5 text-xl font-semibold text-white shadow-lg shadow-emerald-900/50 transition-all hover:bg-emerald-700 active:scale-95"
+          >
+            <Users className="h-6 w-6" />
+            Sign in
           </Link>
         </div>
         <p className="mt-10 text-sm text-zinc-500">Crafted Steel Mechanics Small Engine & Motorsports LLC</p>

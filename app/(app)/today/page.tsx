@@ -26,6 +26,15 @@ export default function TodayPage() {
         title="Today"
         lede={`Week of ${formatShort(week.start)} – ${formatShort(week.end)}. Collected money against the weekly goal, work that is agreed or booked, and what is still owed.`}
       />
+      {state.customers.length === 0 && state.jobs.length === 0 ? (
+        <Panel className="mb-4 p-5">
+          <h2 className="text-lg font-semibold">Getting started</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">
+            This shop is empty. Set the shop name, hours, labor rate, trip fee, and minimum in Settings. Then add a customer and their equipment. Nothing from another shop is loaded here.
+          </p>
+          <Link href="/settings" className="mt-3 inline-block text-sm text-emerald-400">Open settings</Link>
+        </Panel>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-3">
         <Panel className="p-5">
           <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Collected this week</p>

@@ -1,26 +1,17 @@
-import { SESSION_COOKIE, verifySession } from "@/lib/auth";
+import { authConfigError, getAuth } from "@/lib/auth/server";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith("/api/auth/")) return NextResponse.next();
-
-  const signedIn = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
-  if (pathname.startsWith("/api/")) {
-    if (!signedIn) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-    return NextResponse.next();
+  const isPublic = pathname === "/" || pathname === "/login" || pathname === "/signup" || pathname.startsWith("/forgot-password") || pathname.startsWith("/reset-password") || pathname.startsWith("/api/auth");
+  if (authConfigError()) {
+    if (isPublic) return NextResponse.next();
+    return NextResponse.redirect(new URL("/login", request.url));
   }
-  if (pathname === "/") return NextResponse.next();
-  if (pathname === "/login") {
-    if (signedIn) return NextResponse.redirect(new URL("/today", request.url));
-    return NextResponse.next();
-  }
-  if (!signedIn) {
-    const url = new URL("/login", request.url);
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
-  }
-  return NextResponse.next();
+  return getAuth().middleware({
+    loginUrl: "/login",
+    publicRoutes: ["/", "/login", "/signup", "/forgot-password", "/reset-password"],
+  })(request);
 }
 
 export const config = {

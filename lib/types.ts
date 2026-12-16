@@ -57,6 +57,7 @@ export const LEAD_SOURCES = [
 export type ReplyOwner = "shop" | "customer" | "none";
 
 export type Settings = {
+  shopName: string;
   laborRate: number;
   tripFee: number;
   minimumCharge: number;
@@ -245,6 +246,7 @@ export const CONFIRMED_HOURS = "9:00 AM – 5:00 PM, Monday through Saturday";
 
 export function defaultSettings(): Settings {
   return {
+    shopName: "Crafted Steel Mechanics",
     laborRate: 120,
     tripFee: 40,
     minimumCharge: 160,

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import {
   addCustomer,
   addEquipment,
@@ -11,6 +11,7 @@ import {
   addPartToJob,
   addPartToVendorDraft,
   convertToInvoice,
+  importCraftedSteelVendors,
   logLead,
   markPaid,
   markPoReceived,
@@ -27,29 +28,21 @@ import {
   updatePart,
 } from "@/lib/actions";
 import { chicagoToday } from "@/lib/format";
-import { isShopState } from "@/lib/guard";
 import type { Customer, Equipment, Flip, Part, PaymentMethod, Settings, ShopState, Stage } from "@/lib/types";
 
-const STORAGE_KEY = "csm-shop-demo-v1";
-
 export type ShopEnv = {
-  database: boolean;
-  passwordSet: boolean;
-  sessionSecretSet: boolean;
-  demo: boolean;
-  dbError: string;
+  email: string;
 };
 
 type Commit = (recipe: (state: ShopState) => ShopState) => void;
 
 type ShopApi = {
-  mode: "demo" | "database";
   env: ShopEnv;
   state: ShopState;
   error: string;
   today: string;
-  resetDemo: () => void;
   saveSettings: (patch: Partial<Settings>) => void;
+  importVendors: () => void;
   addCustomer: (customer: Customer) => void;
   addEquipment: (equipment: Equipment) => void;
   logLead: (input: Parameters<typeof logLead>[1]) => void;
@@ -90,6 +83,7 @@ function useApi(state: ShopState, commit: Commit, extras: Omit<ShopApi, keyof Re
 function actions(commit: Commit, today: string) {
   return {
     saveSettings: (patch: Partial<Settings>) => commit((state) => saveSettings(state, patch)),
+    importVendors: () => commit((state) => importCraftedSteelVendors(state)),
     addCustomer: (customer: Customer) => commit((state) => addCustomer(state, customer)),
     addEquipment: (equipment: Equipment) => commit((state) => addEquipment(state, equipment)),
     logLead: (input: Parameters<typeof logLead>[1]) => commit((state) => logLead(state, input)),
@@ -116,76 +110,6 @@ function actions(commit: Commit, today: string) {
     updateFlip: (flipId: string, patch: Parameters<typeof updateFlip>[2]) => commit((state) => updateFlip(state, flipId, patch, today)),
     addPartToFlip: (flipId: string, partId: string, qty: number) => commit((state) => addPartToFlip(state, flipId, partId, qty)),
   };
-}
-
-function createDemoStore(seed: ShopState) {
-  const pristine = structuredClone(seed);
-  let current: ShopState | null = null;
-  const listeners = new Set<() => void>();
-
-  function read(): ShopState {
-    if (current) return current;
-    if (typeof window !== "undefined") {
-      try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed: unknown = JSON.parse(raw);
-          if (isShopState(parsed)) {
-            current = parsed;
-            return current;
-          }
-        }
-      } catch {
-        current = pristine;
-        return current;
-      }
-    }
-    current = pristine;
-    return current;
-  }
-
-  return {
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getServer() {
-      return pristine;
-    },
-    getClient() {
-      return read();
-    },
-    update(recipe: (state: ShopState) => ShopState) {
-      current = recipe(read());
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
-      listeners.forEach((listener) => listener());
-    },
-    reset() {
-      current = structuredClone(pristine);
-      window.localStorage.removeItem(STORAGE_KEY);
-      listeners.forEach((listener) => listener());
-    },
-  };
-}
-
-function DemoShop({
-  initial,
-  env,
-  children,
-}: {
-  initial: ShopState;
-  env: ShopEnv;
-  children: React.ReactNode;
-}) {
-  const store = useMemo(() => createDemoStore(initial), [initial]);
-  const state = useSyncExternalStore(store.subscribe, store.getClient, store.getServer);
-  const api = useApi(state, store.update, {
-    mode: "demo",
-    env,
-    error: "",
-    resetDemo: store.reset,
-  });
-  return <ShopContext.Provider value={api}>{children}</ShopContext.Provider>;
 }
 
 function DatabaseShop({
@@ -221,21 +145,18 @@ function DatabaseShop({
       .catch(() => setError("Could not save to the database."));
   }
 
-  const api = useApi(state, commit, { mode: "database", env, error, resetDemo: () => undefined });
+  const api = useApi(state, commit, { env, error });
   return <ShopContext.Provider value={api}>{children}</ShopContext.Provider>;
 }
 
 export function ShopProvider({
-  mode,
   initial,
   env,
   children,
 }: {
-  mode: "demo" | "database";
   initial: ShopState;
   env: ShopEnv;
   children: React.ReactNode;
 }) {
-  if (mode === "database") return <DatabaseShop initial={initial} env={env}>{children}</DatabaseShop>;
-  return <DemoShop initial={initial} env={env}>{children}</DemoShop>;
+  return <DatabaseShop initial={initial} env={env}>{children}</DatabaseShop>;
 }
