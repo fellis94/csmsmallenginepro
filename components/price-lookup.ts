@@ -67,10 +67,11 @@ export function usePartSuggest(vendors: { id: string; name: string }[]) {
     window.clearTimeout(timer.current);
   }, []);
 
-  function noteFor(hit: PriceHit): string {
+  function noteFor(hit: PriceHit, groups: { brand: string; numbers: string[] }[]): string {
     const matched = (hit.matchedOem ?? []).map((item) => `${item.brand} ${item.number}`.trim()).filter(Boolean);
+    const listed = matched.length ? matched : groups.flatMap((group) => group.numbers.map((number) => `${group.brand} ${number}`.trim()));
     if (hit.oemFromDescription) return "OEM # from description, may be incomplete.";
-    if (matched.length) return `Matched OEM ${matched.join(", ")}`;
+    if (listed.length) return `OEM ${listed.join(", ")}`;
     return "Price from the price book.";
   }
 
@@ -87,7 +88,7 @@ export function usePartSuggest(vendors: { id: string; name: string }[]) {
       cost: current.cost || String(hit.dealerCost),
       vendorName: current.vendorName || vendor?.name || "",
       qty: current.qty || "1",
-      note: noteFor(hit),
+      note: noteFor(hit, groups),
       matches: [],
       refGroups: groups,
     }));
