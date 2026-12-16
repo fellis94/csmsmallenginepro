@@ -40,15 +40,29 @@ export default function SettingsPage() {
         </Panel>
         <Panel className="space-y-3 p-5">
           <h2 className="font-semibold">Suppliers</h2>
-          <p className="text-sm leading-6 text-zinc-400">
-            New shops do not include anyone else&apos;s vendor list. Import copies the Crafted Steel supplier directory into this shop only.
-          </p>
-          <button type="button" onClick={() => shop.importVendors()} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium">
-            Import Crafted Steel suppliers
-          </button>
-          <p className="text-sm leading-6 text-zinc-400">
-            Accounts use Neon Auth. DATABASE_URL stores each shop separately. CRM_PASSWORD and the demo-shop password are no longer used.
-          </p>
+          {shop.env.canImportSuppliers ? (
+            <>
+              <p className="text-sm leading-6 text-zinc-400">
+                This account can copy the Crafted Steel supplier directory into this shop. Other shops cannot see or import it.
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  const response = await fetch("/api/shop/import-vendors", { method: "POST" });
+                  if (!response.ok) return;
+                  window.location.reload();
+                }}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium"
+              >
+                Import Crafted Steel suppliers
+              </button>
+            </>
+          ) : (
+            <p className="text-sm leading-6 text-zinc-400">
+              Add each supplier yourself on the Vendors page. Name, phone, website, account number, and terms are whatever you enter.
+            </p>
+          )}
+          <p className="text-sm leading-6 text-zinc-400">Signed in as {shop.env.email}. Neon Auth holds the password. This shop&apos;s records stay in Postgres.</p>
         </Panel>
       </div>
     </div>

@@ -1,4 +1,3 @@
-import { craftedSteelVendors } from "@/lib/crafted-steel-vendors";
 import { refreshQuote } from "@/lib/money";
 import { round2 } from "@/lib/format";
 import type {
@@ -12,6 +11,7 @@ import type {
   Settings,
   ShopState,
   Stage,
+  Vendor,
 } from "@/lib/types";
 
 export function nid(prefix: string): string {
@@ -43,11 +43,8 @@ function numberOr(value: number | undefined, fallback: number, min = 0): number 
   return Math.max(min, value);
 }
 
-export function importCraftedSteelVendors(state: ShopState): ShopState {
-  const ids = new Set(state.vendors.map((vendor) => vendor.id));
-  const added = craftedSteelVendors.filter((vendor) => !ids.has(vendor.id));
-  if (added.length === 0) return state;
-  return { ...state, vendors: [...state.vendors, ...added] };
+export function addVendor(state: ShopState, vendor: Vendor): ShopState {
+  return { ...state, vendors: [vendor, ...state.vendors.filter((item) => item.id !== vendor.id)] };
 }
 
 export function saveSettings(state: ShopState, patch: Partial<Settings>): ShopState {

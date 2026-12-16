@@ -1,5 +1,6 @@
 import { ShopShell } from "@/components/shop-shell";
 import { currentUser } from "@/lib/auth/server";
+import { isCraftedSteelOwner } from "@/lib/forrest";
 import { databaseUrl, loadShopForUser } from "@/lib/store";
 import { redirect } from "next/navigation";
 
@@ -36,5 +37,9 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       </main>
     );
   }
-  return <ShopShell initial={initial} env={{ email: user.email }}>{children}</ShopShell>;
+    return (
+      <ShopShell initial={initial} env={{ email: user.email, canImportSuppliers: isCraftedSteelOwner(user.email) }}>
+        {children}
+      </ShopShell>
+    );
 }

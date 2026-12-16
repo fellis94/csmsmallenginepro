@@ -11,7 +11,7 @@ import {
   addPartToJob,
   addPartToVendorDraft,
   convertToInvoice,
-  importCraftedSteelVendors,
+  addVendor,
   logLead,
   markPaid,
   markPoReceived,
@@ -28,10 +28,11 @@ import {
   updatePart,
 } from "@/lib/actions";
 import { chicagoToday } from "@/lib/format";
-import type { Customer, Equipment, Flip, Part, PaymentMethod, Settings, ShopState, Stage } from "@/lib/types";
+import type { Customer, Equipment, Flip, Part, PaymentMethod, Settings, ShopState, Stage, Vendor } from "@/lib/types";
 
 export type ShopEnv = {
   email: string;
+  canImportSuppliers: boolean;
 };
 
 type Commit = (recipe: (state: ShopState) => ShopState) => void;
@@ -42,7 +43,7 @@ type ShopApi = {
   error: string;
   today: string;
   saveSettings: (patch: Partial<Settings>) => void;
-  importVendors: () => void;
+  addVendor: (vendor: Vendor) => void;
   addCustomer: (customer: Customer) => void;
   addEquipment: (equipment: Equipment) => void;
   logLead: (input: Parameters<typeof logLead>[1]) => void;
@@ -83,7 +84,7 @@ function useApi(state: ShopState, commit: Commit, extras: Omit<ShopApi, keyof Re
 function actions(commit: Commit, today: string) {
   return {
     saveSettings: (patch: Partial<Settings>) => commit((state) => saveSettings(state, patch)),
-    importVendors: () => commit((state) => importCraftedSteelVendors(state)),
+    addVendor: (vendor: Vendor) => commit((state) => addVendor(state, vendor)),
     addCustomer: (customer: Customer) => commit((state) => addCustomer(state, customer)),
     addEquipment: (equipment: Equipment) => commit((state) => addEquipment(state, equipment)),
     logLead: (input: Parameters<typeof logLead>[1]) => commit((state) => logLead(state, input)),
