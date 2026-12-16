@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { EditableField } from "@/components/editable";
+import { fillFromPriceBook } from "@/components/price-lookup";
 import { PartsLookupLinks } from "@/components/parts-lookup-links";
 import { useShop } from "@/components/shop-provider";
 import { StagePill } from "@/components/shop-ui";
@@ -232,6 +233,7 @@ function AddLine({ jobId, locked }: { jobId: string; locked: boolean }) {
   const [description, setDescription] = useState("");
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState("");
+  const [priceTouched, setPriceTouched] = useState(false);
   if (locked) return null;
   return (
     <form
@@ -254,12 +256,28 @@ function AddLine({ jobId, locked }: { jobId: string; locked: boolean }) {
         setDescription("");
         setQty("1");
         setPrice("");
+        setPriceTouched(false);
       }}
     >
-      <input value={partNumber} onChange={(event) => setPartNumber(event.target.value)} placeholder="Part #" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+      <input
+        value={partNumber}
+        onChange={(event) => setPartNumber(event.target.value)}
+        onBlur={() => {
+          void fillFromPriceBook(partNumber, shop.state.vendors, {
+            setDescription: (value) => setDescription((current) => current || value),
+            setPrice: (value) => {
+              if (!priceTouched) setPrice(value);
+            },
+            setCost: () => undefined,
+            setVendorName: () => undefined,
+          });
+        }}
+        placeholder="Part #"
+        className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
+      />
       <input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Description" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
       <input value={qty} onChange={(event) => setQty(event.target.value)} placeholder="Qty" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
-      <input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="Price" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+      <input value={price} onChange={(event) => { setPriceTouched(true); setPrice(event.target.value); }} placeholder="Price" className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
       <button type="submit" className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-medium">Add line</button>
     </form>
   );

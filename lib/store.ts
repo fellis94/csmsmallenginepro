@@ -269,6 +269,17 @@ export async function saveShopForUser(user: { id: string; email: string }, state
   await syncTables(sql, shopId, state);
 }
 
+export async function withShopDb<T>(
+  user: { id: string; email: string },
+  run: (sql: Sql, shopId: string) => Promise<T>,
+): Promise<T> {
+  const sql = client();
+  if (!sql) throw new Error("DATABASE_URL is not set.");
+  await migrate(sql);
+  const shopId = await shopIdForUser(sql, user);
+  return run(sql, shopId);
+}
+
 export async function countSampleRows(sql: Sql = client()!): Promise<number> {
   const rows = await sql`SELECT
     (SELECT COUNT(*) FROM customers WHERE sample = true) +

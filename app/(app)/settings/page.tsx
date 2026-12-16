@@ -4,7 +4,7 @@ import { useState } from "react";
 import { nid } from "@/lib/actions";
 import { useShop } from "@/components/shop-provider";
 import { EditableField } from "@/components/editable";
-import { PageHeader, Panel, inputClass } from "@/components/shop-ui";
+import { Field, PageHeader, Panel, inputClass } from "@/components/shop-ui";
 import { lookupLinks } from "@/lib/parts-lookup";
 import type { PartsLookupLink } from "@/lib/types";
 
@@ -27,6 +27,18 @@ export default function SettingsPage() {
           <EditableField label="Trip fee ($)" kind="number" value={String(settings.tripFee)} onSave={(next) => { shop.saveSettings({ tripFee: Number(next) }); return null; }} />
           <EditableField label="Minimum charge ($)" kind="number" value={String(settings.minimumCharge)} onSave={(next) => { shop.saveSettings({ minimumCharge: Number(next) }); return null; }} />
           <EditableField label="Weekly collection goal" kind="number" value={String(settings.weeklyGoal)} onSave={(next) => { shop.saveSettings({ weeklyGoal: Number(next) }); return null; }} />
+          <Field label="Default part price">
+            <select
+              className={inputClass}
+              value={settings.priceSource === "markup" ? "markup" : "list"}
+              onChange={(event) => shop.saveSettings({ priceSource: event.target.value === "markup" ? "markup" : "list" })}
+            >
+              <option value="list">Use list / retail price</option>
+              <option value="markup">Dealer cost times markup</option>
+            </select>
+          </Field>
+          <EditableField label="Markup percent" kind="number" value={String(settings.markupPercent ?? 0)} onSave={(next) => { shop.saveSettings({ markupPercent: Number(next) }); return null; }} />
+          <p className="text-xs text-zinc-500">Markup is used only when the default price is dealer cost times markup. 30 means cost × 1.30. The price on a job can still be changed.</p>
           <p className="text-xs text-zinc-500">Signed in as {shop.env.email}. This shop is mobile service: there is no drop-off address, and there is one labor rate.</p>
         </Panel>
         <Panel className="space-y-3 p-5">

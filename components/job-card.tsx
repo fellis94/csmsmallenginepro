@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PartsLookupLinks } from "@/components/parts-lookup-links";
+import { fillFromPriceBook } from "@/components/price-lookup";
 import { QuoteBreakdown } from "@/components/quote-breakdown";
 import { useShop } from "@/components/shop-provider";
 import { Field, Panel, PrimaryButton, SecondaryButton, StagePill, inputClass } from "@/components/shop-ui";
@@ -226,6 +227,7 @@ function ManualPart({ jobId }: { jobId: string }) {
   const [description, setDescription] = useState("");
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState("");
+  const [priceTouched, setPriceTouched] = useState(false);
   const [cost, setCost] = useState("");
   const [vendorName, setVendorName] = useState("");
   const [saveToBook, setSaveToBook] = useState(true);
@@ -252,13 +254,28 @@ function ManualPart({ jobId }: { jobId: string }) {
         setDescription("");
         setQty("1");
         setPrice("");
+        setPriceTouched(false);
         setCost("");
         setOrderIt(false);
       }}
     >
       <p className="font-semibold">Add part manually</p>
       <Field label="Part number">
-        <input className={inputClass} value={partNumber} onChange={(event) => setPartNumber(event.target.value)} />
+        <input
+          className={inputClass}
+          value={partNumber}
+          onChange={(event) => setPartNumber(event.target.value)}
+          onBlur={() => {
+            void fillFromPriceBook(partNumber, shop.state.vendors, {
+              setDescription: (value) => setDescription((current) => current || value),
+              setPrice: (value) => {
+                if (!priceTouched) setPrice(value);
+              },
+              setCost: (value) => setCost((current) => current || value),
+              setVendorName: (value) => setVendorName((current) => current || value),
+            });
+          }}
+        />
       </Field>
       <Field label="Description">
         <input className={inputClass} value={description} onChange={(event) => setDescription(event.target.value)} required />
@@ -268,7 +285,7 @@ function ManualPart({ jobId }: { jobId: string }) {
           <input className={inputClass} inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} />
         </Field>
         <Field label="Your price">
-          <input className={inputClass} inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="0" />
+          <input className={inputClass} inputMode="decimal" value={price} onChange={(event) => { setPriceTouched(true); setPrice(event.target.value); }} placeholder="0" />
         </Field>
         <Field label="Cost">
           <input className={inputClass} inputMode="decimal" value={cost} onChange={(event) => setCost(event.target.value)} placeholder="Optional" />
@@ -284,7 +301,7 @@ function ManualPart({ jobId }: { jobId: string }) {
       </Field>
       <label className="flex items-center gap-3 py-1 text-sm">
         <input type="checkbox" className="h-5 w-5" checked={saveToBook} onChange={(event) => setSaveToBook(event.target.checked)} />
-        Save to price book
+        Save to inventory
       </label>
       <label className="flex items-center gap-3 py-1 text-sm">
         <input type="checkbox" className="h-5 w-5" checked={orderIt} onChange={(event) => setOrderIt(event.target.checked)} />

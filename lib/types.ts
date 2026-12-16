@@ -84,6 +84,9 @@ export type Settings = {
   serviceModel: "mobile";
   serviceArea: string;
   partsLookupLinks?: PartsLookupLink[];
+  /** list uses the file's list/retail column. markup uses dealer cost times (1 + markupPercent/100). */
+  priceSource?: "list" | "markup";
+  markupPercent?: number;
 };
 
 export type Customer = {
@@ -277,5 +280,7 @@ export function defaultSettings(): Settings {
     serviceModel: "mobile",
     serviceArea: "Smithville / Kearney, MO",
     partsLookupLinks: defaultPartsLookupLinks(),
+    priceSource: "list",
+    markupPercent: 0,
   };
 }

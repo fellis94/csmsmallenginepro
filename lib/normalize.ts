@@ -35,6 +35,8 @@ export function normalizeShop(state: ShopState): ShopState {
     settings: {
       ...state.settings,
       partsLookupLinks: state.settings.partsLookupLinks ?? defaultPartsLookupLinks(),
+      priceSource: state.settings.priceSource === "markup" ? "markup" : "list",
+      markupPercent: Number.isFinite(state.settings.markupPercent) ? Math.max(0, state.settings.markupPercent ?? 0) : 0,
     },
     jobs: state.jobs.map(normalizeJob),
   };

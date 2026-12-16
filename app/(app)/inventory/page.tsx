@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useShop } from "@/components/shop-provider";
+import { PriceImport } from "@/components/price-import";
 import { PageHeader, Panel, SamplePill } from "@/components/shop-ui";
 import { money } from "@/lib/format";
 import { vendorName } from "@/lib/lookups";
@@ -15,8 +16,11 @@ export default function InventoryPage() {
     <div>
       <PageHeader
         title="Inventory"
-        lede="On-hand counts and reorder points for the sample price book. Receiving a purchase order adds stock. Putting a part on a job, or on a flip, takes it off the shelf."
+        lede="On-hand parts stay on this page. A dealer price file is a separate price book for this shop: import it below, then type a part number on a job to fill the price."
       />
+      <Panel className="mb-4 p-5">
+        <PriceImport />
+      </Panel>
       <Panel className="mb-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

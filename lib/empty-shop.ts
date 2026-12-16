@@ -11,6 +11,8 @@ export function emptySettings(): Settings {
     serviceModel: "mobile",
     serviceArea: "",
     partsLookupLinks: defaultPartsLookupLinks(),
+    priceSource: "list",
+    markupPercent: 0,
   };
 }
 
