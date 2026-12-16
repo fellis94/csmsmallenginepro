@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useShop } from "@/components/shop-provider";
+import { PartsLookupLinks } from "@/components/parts-lookup-links";
 import { ServiceHistory } from "@/components/service-history";
 import { PageHeader, Panel, SamplePill } from "@/components/shop-ui";
 import { formatDate } from "@/lib/format";
@@ -49,6 +50,9 @@ export default function EquipmentDetailPage() {
               </div>
             ))}
           </dl>
+          <div className="mt-4">
+            <PartsLookupLinks unit={unit} />
+          </div>
         </Panel>
         <Panel className="p-5">
           <h2 className="mb-3 font-semibold">Service history</h2>

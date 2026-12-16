@@ -15,7 +15,7 @@ export default function InvoicesPage() {
 
   return (
     <div>
-      <PageHeader title="Invoices" lede="One line per job: what was quoted, what was invoiced, what was paid, how it was paid, and how long it has been out." />
+      <PageHeader title="Money owed" lede="Invoices that are still open, plus what was already paid. The quote and the invoice are the same job." />
       <div className="mb-4 grid gap-4 md:grid-cols-4">
         <Stat label="Owed" value={money(aging.total)} />
         <Stat label="0–15 days" value={money(aging.buckets.current)} />

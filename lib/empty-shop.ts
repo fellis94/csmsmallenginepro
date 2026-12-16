@@ -1,4 +1,4 @@
-import { SEED_VERSION, type Settings, type ShopState } from "@/lib/types";
+import { SEED_VERSION, defaultPartsLookupLinks, type Settings, type ShopState } from "@/lib/types";
 
 export function emptySettings(): Settings {
   return {
@@ -10,6 +10,7 @@ export function emptySettings(): Settings {
     hoursLabel: "",
     serviceModel: "mobile",
     serviceArea: "",
+    partsLookupLinks: defaultPartsLookupLinks(),
   };
 }
 

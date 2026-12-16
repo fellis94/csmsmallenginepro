@@ -6,13 +6,19 @@ import {
   addEquipment,
   addFlip,
   setJobEquipment,
+  addManualJobPart,
   addManualPart,
   addPartToFlip,
   addPartToJob,
   addPartToVendorDraft,
+  buildQuote,
   convertToInvoice,
   addVendor,
   logLead,
+  markLost,
+  scheduleJob,
+  startJob,
+  startQuotedJob,
   markPaid,
   markPoReceived,
   markPoSent,
@@ -44,6 +50,12 @@ type ShopApi = {
   today: string;
   saveSettings: (patch: Partial<Settings>) => void;
   addVendor: (vendor: Vendor) => void;
+  startQuotedJob: (input: Parameters<typeof startQuotedJob>[1]) => void;
+  buildQuote: (jobId: string) => void;
+  markLost: (jobId: string) => void;
+  scheduleJob: (jobId: string, date: string, time: string) => void;
+  startJob: (jobId: string) => void;
+  addManualJobPart: (jobId: string, input: Parameters<typeof addManualJobPart>[2]) => void;
   addCustomer: (customer: Customer) => void;
   addEquipment: (equipment: Equipment) => void;
   logLead: (input: Parameters<typeof logLead>[1]) => void;
@@ -85,6 +97,13 @@ function actions(commit: Commit, today: string) {
   return {
     saveSettings: (patch: Partial<Settings>) => commit((state) => saveSettings(state, patch)),
     addVendor: (vendor: Vendor) => commit((state) => addVendor(state, vendor)),
+    startQuotedJob: (input: Parameters<typeof startQuotedJob>[1]) => commit((state) => startQuotedJob(state, input)),
+    buildQuote: (jobId: string) => commit((state) => buildQuote(state, jobId)),
+    markLost: (jobId: string) => commit((state) => markLost(state, jobId)),
+    scheduleJob: (jobId: string, date: string, time: string) => commit((state) => scheduleJob(state, jobId, date, time)),
+    startJob: (jobId: string) => commit((state) => startJob(state, jobId)),
+    addManualJobPart: (jobId: string, input: Parameters<typeof addManualJobPart>[2]) =>
+      commit((state) => addManualJobPart(state, jobId, input)),
     addCustomer: (customer: Customer) => commit((state) => addCustomer(state, customer)),
     addEquipment: (equipment: Equipment) => commit((state) => addEquipment(state, equipment)),
     logLead: (input: Parameters<typeof logLead>[1]) => commit((state) => logLead(state, input)),

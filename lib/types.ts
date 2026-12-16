@@ -1,16 +1,17 @@
 export const SEED_VERSION = 2;
 
-export const STAGES = ["new", "quoted", "agreed", "booked", "done", "invoiced", "paid"] as const;
+export const FLOW_STAGES = ["new", "quoted", "scheduled", "working", "done", "paid"] as const;
+export const STAGES = [...FLOW_STAGES, "lost"] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const STAGE_LABEL: Record<Stage, string> = {
   new: "New",
   quoted: "Quoted",
-  agreed: "Agreed",
-  booked: "Booked",
+  scheduled: "Scheduled",
+  working: "Working",
   done: "Done",
-  invoiced: "Invoiced",
   paid: "Paid",
+  lost: "Lost",
 };
 
 export const PAYMENT_METHODS = ["cash", "square", "chime", "card"] as const;
@@ -46,13 +47,30 @@ export const PO_LABEL: Record<PoStatus, string> = {
 };
 
 export const LEAD_SOURCES = [
-  "Facebook",
   "Phone call",
+  "Text",
+  "Facebook",
   "Google",
   "Repeat customer",
   "Marketplace",
   "Referral",
 ] as const;
+
+export type PartsLookupLink = {
+  id: string;
+  name: string;
+  urlTemplate: string;
+};
+
+export function defaultPartsLookupLinks(): PartsLookupLink[] {
+  return [
+    {
+      id: "partstree",
+      name: "PartsTree",
+      urlTemplate: "https://www.partstree.com/search/?term={query}&type=model",
+    },
+  ];
+}
 
 export type ReplyOwner = "shop" | "customer" | "none";
 
@@ -65,6 +83,7 @@ export type Settings = {
   hoursLabel: string;
   serviceModel: "mobile";
   serviceArea: string;
+  partsLookupLinks?: PartsLookupLink[];
 };
 
 export type Customer = {
@@ -124,6 +143,8 @@ export type Job = {
   notes: string;
   createdOn: string;
   completedOn: string | null;
+  scheduledDate?: string | null;
+  scheduledTime?: string | null;
   sample: boolean;
 };
 
@@ -254,5 +275,6 @@ export function defaultSettings(): Settings {
     hoursLabel: CONFIRMED_HOURS,
     serviceModel: "mobile",
     serviceArea: "Smithville / Kearney, MO",
+    partsLookupLinks: defaultPartsLookupLinks(),
   };
 }

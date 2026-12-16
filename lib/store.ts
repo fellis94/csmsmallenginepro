@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import { applyCraftedSteelVendors, isCraftedSteelOwner } from "@/lib/crafted-steel-vendors";
 import { MIGRATION_STATEMENTS, SAMPLE_WIPE_TABLES, WIPE_MIGRATION_ID } from "@/lib/db";
 import { emptyShop } from "@/lib/empty-shop";
+import { normalizeShop } from "@/lib/normalize";
 import { isShopState } from "@/lib/guard";
 import type { ShopState } from "@/lib/types";
 
@@ -249,7 +250,7 @@ export async function loadShopForUser(user: { id: string; email: string }): Prom
   const raw = (rows[0] as { document?: unknown } | undefined)?.document;
   const document = typeof raw === "string" ? JSON.parse(raw) : raw;
   if (!isShopState(document)) return emptyShop();
-  return document;
+  return normalizeShop(document);
 }
 
 export async function saveShopForUser(user: { id: string; email: string }, state: ShopState): Promise<void> {

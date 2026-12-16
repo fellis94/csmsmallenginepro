@@ -122,6 +122,48 @@ export function logLead(
   return { ...next, jobs: [job, ...next.jobs] };
 }
 
+export function buildQuote(state: ShopState, jobId: string): ShopState {
+  return mapJob(state, jobId, (job) => {
+    if (job.invoiceAmount != null || job.stage === "paid" || job.stage === "lost") return job;
+    const quoted = refreshQuote({ ...job, stage: "quoted" }, state.settings);
+    return { ...quoted, stage: "quoted", nextReplyBy: "shop", nextReplySince: job.nextReplySince };
+  });
+}
+
+export function startQuotedJob(
+  state: ShopState,
+  input: Parameters<typeof logLead>[1],
+): ShopState {
+  const withLead = logLead(state, input);
+  if (withLead === state) return state;
+  return buildQuote(withLead, input.jobId);
+}
+
+export function markLost(state: ShopState, jobId: string): ShopState {
+  return mapJob(state, jobId, (job) => {
+    if (job.invoiceAmount != null || job.stage === "paid") return job;
+    return { ...job, stage: "lost", nextReplyBy: "none" };
+  });
+}
+
+export function scheduleJob(state: ShopState, jobId: string, date: string, time: string): ShopState {
+  if (!date) return state;
+  return mapJob(state, jobId, (job) => {
+    if (job.invoiceAmount != null || job.stage === "paid" || job.stage === "lost") return job;
+    return refreshQuote(
+      { ...job, stage: "scheduled", scheduledDate: date, scheduledTime: time || null, nextReplyBy: "none" },
+      state.settings,
+    );
+  });
+}
+
+export function startJob(state: ShopState, jobId: string): ShopState {
+  return mapJob(state, jobId, (job) => {
+    if (job.stage !== "scheduled" || job.invoiceAmount != null) return job;
+    return { ...job, stage: "working" };
+  });
+}
+
 export function setJobEquipment(state: ShopState, jobId: string, equipmentIds: string[], equipment: Equipment | null): ShopState {
   const job = state.jobs.find((item) => item.id === jobId);
   if (!job) return state;
@@ -138,7 +180,7 @@ export function setJobEquipment(state: ShopState, jobId: string, equipmentIds: s
 export function updateJob(
   state: ShopState,
   jobId: string,
-  patch: Partial<Pick<Job, "title" | "leadSource" | "serviceAddress" | "nextReplyBy" | "nextReplySince" | "laborHours" | "notes">>,
+  patch: Partial<Pick<Job, "title" | "leadSource" | "serviceAddress" | "nextReplyBy" | "nextReplySince" | "laborHours" | "notes" | "scheduledDate" | "scheduledTime">>,
 ): ShopState {
   return mapJob(state, jobId, (job) => {
     const nextPatch = job.invoiceAmount != null ? { ...patch, laborHours: undefined } : patch;
@@ -176,6 +218,103 @@ export function addPartToJob(state: ShopState, jobId: string, partId: string, qt
   });
 }
 
+export function addManualJobPart(
+  state: ShopState,
+  jobId: string,
+  input: {
+    partNumber: string;
+    description: string;
+    qty: number;
+    unitPrice: number;
+    unitCost: number | null;
+    vendorName: string;
+    saveToBook: boolean;
+    orderIt: boolean;
+    today: string;
+  },
+): ShopState {
+  const job = state.jobs.find((item) => item.id === jobId);
+  const description = input.description.trim();
+  const partNumber = input.partNumber.trim();
+  if (!job || !description || input.qty <= 0 || job.invoiceAmount != null || job.stage === "paid") return state;
+  let next = state;
+  let partId: string | null = null;
+  const cost = input.unitCost != null && Number.isFinite(input.unitCost) ? Math.max(0, input.unitCost) : 0;
+  const price = Number.isFinite(input.unitPrice) ? Math.max(0, input.unitPrice) : 0;
+  const vendorName = input.vendorName.trim();
+  if (input.saveToBook || input.orderIt) {
+    let vendor = vendorName
+      ? next.vendors.find((item) => item.name.toLowerCase() === vendorName.toLowerCase())
+      : undefined;
+    if (!vendor && (input.saveToBook || input.orderIt)) {
+      const created: Vendor = {
+        id: nid("ven"),
+        name: vendorName || (input.orderIt ? "Supplier" : "Price book"),
+        aliases: [],
+        kind: "Supplier",
+        website: null,
+        address: null,
+        orderHow: "",
+        accountNumber: null,
+        program: null,
+        repName: null,
+        repPhone: null,
+        repEmail: null,
+        secondaryContact: null,
+        status: "active",
+        terms: "",
+        minimumNote: null,
+        leadTime: "",
+        cutoff: null,
+        shippingNote: "",
+        returnsNote: null,
+        notes: "",
+        confirmed: true,
+      };
+      next = addVendor(next, created);
+      vendor = created;
+    }
+    if (vendor) {
+      const existing = next.parts.find(
+        (part) => part.vendorId === vendor.id && partNumber && part.partNumber.toLowerCase() === partNumber.toLowerCase(),
+      );
+      if (existing) partId = existing.id;
+      else {
+        partId = nid("part");
+        next = addManualPart(next, {
+          id: partId,
+          vendorId: vendor.id,
+          partNumber: partNumber || description.slice(0, 24),
+          description,
+          category: "Manual",
+          dealerCost: cost,
+          listPrice: price,
+          onHand: 0,
+          reorderPoint: 0,
+          reorderQty: 1,
+          leadTimeDays: null,
+          sample: false,
+        });
+      }
+    }
+  }
+  const alreadyStocked = state.parts.some((part) => part.id === partId);
+  if (alreadyStocked && partId && !input.orderIt) next = adjustStock(next, partId, -input.qty);
+  if (input.orderIt && partId) next = addPartToVendorDraft(next, partId, input.qty, jobId, input.today);
+  return mapJob(next, jobId, (current) =>
+    refreshQuote(
+      {
+        ...current,
+        parts: [
+          ...current.parts,
+          { id: nid("line"), partId, partNumber, description, qty: input.qty, unitCost: cost, unitPrice: price },
+        ],
+      },
+      next.settings,
+    ),
+  );
+}
+
 export function removeJobPart(state: ShopState, jobId: string, lineId: string): ShopState {
   const job = state.jobs.find((item) => item.id === jobId);
   if (!job || job.invoiceAmount != null) return state;
@@ -193,7 +332,7 @@ export function convertToInvoice(state: ShopState, jobId: string, today: string)
     const total = refreshQuote({ ...job, stage: "quoted" }, state.settings).quotedAmount ?? 0;
     return {
       ...job,
-      stage: "invoiced",
+      stage: "done",
       quotedAmount: job.quotedAmount ?? total,
       invoiceAmount: total,
       invoiceDate: job.invoiceDate ?? today,
@@ -225,7 +364,7 @@ export function markPaid(state: ShopState, jobId: string, method: PaymentMethod,
 
 export function setJobStage(state: ShopState, jobId: string, stage: Stage, today: string): ShopState {
   if (stage === "paid") return state;
-  if (stage === "invoiced") return convertToInvoice(state, jobId, today);
+  if (stage === "done") return convertToInvoice(state, jobId, today);
   const job = state.jobs.find((item) => item.id === jobId);
   if (!job || job.invoiceAmount != null) return state;
   return mapJob(state, jobId, (current) =>
@@ -233,7 +372,7 @@ export function setJobStage(state: ShopState, jobId: string, stage: Stage, today
       {
         ...current,
         stage,
-        completedOn: stage === "done" ? current.completedOn ?? today : current.completedOn,
+        completedOn: current.completedOn,
       },
       state.settings,
     ),

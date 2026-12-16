@@ -9,29 +9,22 @@ import type { ShopState } from "@/lib/types";
 
 const groups = [
   {
-    label: "Work",
+    label: "Today",
     items: [
       ["/today", "Today"],
-      ["/pipeline", "Pipeline"],
-      ["/quotes", "Quotes"],
-      ["/invoices", "Invoices"],
-    ],
-  },
-  { label: "Money", items: [["/financials", "Financials"]] },
-  {
-    label: "Parts",
-    items: [
-      ["/search", "Parts"],
-      ["/orders", "Orders"],
-      ["/inventory", "Inventory"],
-      ["/vendors", "Vendors"],
+      ["/pipeline", "Jobs"],
+      ["/invoices", "Money owed"],
     ],
   },
   {
-    label: "Shop",
+    label: "Look up",
     items: [
       ["/customers", "Customers"],
-      ["/equipment", "Equipment"],
+      ["/equipment", "Machines"],
+      ["/inventory", "Inventory"],
+      ["/orders", "Vendor orders"],
+      ["/financials", "Financials"],
+      ["/vendors", "Vendors"],
       ["/flips", "Flips"],
       ["/settings", "Settings"],
     ],
@@ -105,7 +98,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                 key={href}
                 href={href}
                 className={cn(
-                  "shrink-0 rounded-full px-3 py-1 text-sm",
+                  "shrink-0 rounded-full px-3 py-2 text-sm",
                   pathname === href || pathname.startsWith(`${href}/`) ? "bg-emerald-600 text-white" : "bg-zinc-900 text-zinc-300",
                 )}
               >
@@ -116,10 +109,8 @@ function Frame({ children }: { children: React.ReactNode }) {
               Sign out
             </button>
           </div>
-          <div className="mx-auto max-w-6xl px-4 py-6 md:px-8">
-            <p className="mb-4 rounded-2xl border border-emerald-900 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">
-              Saved in Postgres for this account only. A reload keeps what you changed.
-            </p>
+          <div className="mx-auto max-w-6xl px-4 py-4 md:px-8">
+            <p className="mb-3 text-xs text-zinc-500">Saved for this account.</p>
             {error ? <p className="mb-4 rounded-2xl border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200">{error}</p> : null}
             {children}
           </div>

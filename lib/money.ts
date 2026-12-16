@@ -170,7 +170,7 @@ export function vendorSpendRows(state: ShopState): { month: string; vendorId: st
 }
 
 export function agreedBooked(state: ShopState) {
-  const jobs = state.jobs.filter((job) => job.stage === "agreed" || job.stage === "booked");
+  const jobs = state.jobs.filter((job) => job.stage === "scheduled" || job.stage === "working");
   const total = round2(jobs.reduce((sum, job) => sum + priceQuote(job, state.settings).total, 0));
   return { jobs, total };
 }

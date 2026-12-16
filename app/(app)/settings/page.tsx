@@ -1,7 +1,11 @@
 "use client";
 
+import { useState } from "react";
+import { nid } from "@/lib/actions";
 import { useShop } from "@/components/shop-provider";
 import { Field, PageHeader, Panel, inputClass } from "@/components/shop-ui";
+import { lookupLinks } from "@/lib/parts-lookup";
+import type { PartsLookupLink } from "@/lib/types";
 
 export default function SettingsPage() {
   const shop = useShop();
@@ -64,7 +68,56 @@ export default function SettingsPage() {
           )}
           <p className="text-sm leading-6 text-zinc-400">Signed in as {shop.env.email}. Neon Auth holds the password. This shop&apos;s records stay in Postgres.</p>
         </Panel>
+        <LookupSettings />
       </div>
     </div>
+  );
+}
+
+function LookupSettings() {
+  const shop = useShop();
+  const [links, setLinks] = useState<PartsLookupLink[]>(() => lookupLinks(shop.state.settings));
+
+  function update(next: PartsLookupLink[], persist = false) {
+    setLinks(next);
+    if (persist) shop.saveSettings({ partsLookupLinks: next });
+  }
+
+  return (
+    <Panel className="space-y-3 p-5 lg:col-span-2">
+      <h2 className="font-semibold">Parts lookup links</h2>
+      <p className="text-sm leading-6 text-zinc-400">
+        These open in a new tab. Use {"{query}"} for make and model, or {"{make}"}, {"{model}"}, and {"{serial}"} on their own. PartsTree is the default. Nothing is copied off the other site.
+      </p>
+      {links.map((link, index) => (
+        <div key={link.id} className="grid gap-2 md:grid-cols-[1fr_2fr_auto]">
+          <input
+            className={inputClass}
+            value={link.name}
+            aria-label="Link name"
+            onChange={(event) => update(links.map((item, itemIndex) => (itemIndex === index ? { ...item, name: event.target.value } : item)))}
+            onBlur={() => shop.saveSettings({ partsLookupLinks: links })}
+          />
+          <input
+            className={inputClass}
+            value={link.urlTemplate}
+            aria-label="Link address"
+            placeholder="https://www.partstree.com/search/?term={query}&type=model"
+            onChange={(event) => update(links.map((item, itemIndex) => (itemIndex === index ? { ...item, urlTemplate: event.target.value } : item)))}
+            onBlur={() => shop.saveSettings({ partsLookupLinks: links })}
+          />
+          <button type="button" className="rounded-xl border border-zinc-700 px-3 py-2 text-sm" onClick={() => update(links.filter((item) => item.id !== link.id), true)}>
+            Remove
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="rounded-xl bg-zinc-800 px-4 py-3 text-sm font-medium"
+        onClick={() => update([...links, { id: nid("link"), name: "", urlTemplate: "" }], true)}
+      >
+        Add a lookup link
+      </button>
+    </Panel>
   );
 }

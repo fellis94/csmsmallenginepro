@@ -31,7 +31,7 @@ function withMoney(job: Job, payment?: { method: PaymentMethod; date: string }):
   const settings = defaultSettings();
   const total = priceQuote(job, settings).total;
   const open = job.stage === "new" && job.laborHours === 0 && job.parts.length === 0;
-  const invoiced = job.stage === "invoiced" || job.stage === "paid";
+  const invoiced = job.stage === "done" || job.stage === "paid";
   return {
     ...job,
     quotedAmount: open ? null : total,
@@ -298,7 +298,7 @@ const jobs: Job[] = [
     customerId: "cus_casey",
     equipmentIds: ["eq_casey_hustler"],
     title: "SAMPLE — blades and deck belt",
-    stage: "agreed",
+    stage: "scheduled",
     leadSource: "Repeat customer",
     serviceAddress: "88 River Sample Ave, Excelsior Springs, MO 64024",
     nextReplyBy: "shop",
@@ -319,7 +319,7 @@ const jobs: Job[] = [
     customerId: "cus_jordan",
     equipmentIds: ["eq_jordan_mower"],
     title: "SAMPLE — blade swap",
-    stage: "booked",
+    stage: "scheduled",
     leadSource: "Google",
     serviceAddress: "14 Oak Sample Rd, Smithville, MO 64089",
     nextReplyBy: "none",
@@ -340,7 +340,7 @@ const jobs: Job[] = [
     customerId: "cus_riley",
     equipmentIds: ["eq_riley_mower", "eq_riley_trim"],
     title: "SAMPLE — mower oil and trimmer check",
-    stage: "done",
+    stage: "working",
     leadSource: "Facebook",
     serviceAddress: "120 N Sample St, Kearney, MO 64060",
     nextReplyBy: "shop",
@@ -361,7 +361,7 @@ const jobs: Job[] = [
     customerId: "cus_riley",
     equipmentIds: ["eq_riley_mower"],
     title: "SAMPLE — spindle",
-    stage: "invoiced",
+    stage: "done",
     leadSource: "Phone call",
     serviceAddress: "120 N Sample St, Kearney, MO 64060",
     nextReplyBy: "customer",
@@ -382,7 +382,7 @@ const jobs: Job[] = [
     customerId: "cus_casey",
     equipmentIds: ["eq_casey_hustler"],
     title: "SAMPLE — carburetor",
-    stage: "invoiced",
+    stage: "done",
     leadSource: "Marketplace",
     serviceAddress: "88 River Sample Ave, Excelsior Springs, MO 64024",
     nextReplyBy: "customer",
@@ -403,7 +403,7 @@ const jobs: Job[] = [
     customerId: "cus_jordan",
     equipmentIds: ["eq_jordan_mower"],
     title: "SAMPLE — deck belt",
-    stage: "invoiced",
+    stage: "done",
     leadSource: "Referral",
     serviceAddress: "14 Oak Sample Rd, Smithville, MO 64089",
     nextReplyBy: "shop",
