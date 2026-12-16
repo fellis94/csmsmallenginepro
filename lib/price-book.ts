@@ -46,19 +46,24 @@ export async function lookupPriceBook(user: { id: string; email: string }, query
   return withShopDb(user, async (sql, shopId) => {
     const counted = await sql`SELECT COUNT(*)::int AS n FROM price_book WHERE shop_id = ${shopId}`;
     const count = Number((counted[0] as { n?: number | string } | undefined)?.n ?? 0);
-    if (q.length < 2) return { count, matches: [] };
+    if (!q) return { count, matches: [] };
     const state = await loadShopForUser(user);
     const split = splitBrandQuery(q);
+    const allowPrefix = split.key.length >= 2;
+    const allowText = split.text.length >= 3;
     const rows = await sql.query(
       `SELECT part_number, description, short_description, dealer_cost::float AS dealer_cost, list_price::float AS list_price, vendor_id, upc, category,
               pack_qty::float AS pack_qty, superseded_by, oem_brand, oem_part_number, discontinued, oem_from_description
        FROM price_book
        WHERE shop_id = $1 AND discontinued = FALSE AND (
-         regexp_replace(lower(part_number), '[- ]', '', 'g') = $2
-         OR regexp_replace(lower(part_number), '[- ]', '', 'g') LIKE $3
-         OR lower(description) LIKE $4
-         OR lower(coalesce(short_description, '')) LIKE $4
-         OR lower(coalesce(web_description, '')) LIKE $4
+         lower(part_number) = lower($7)
+         OR regexp_replace(lower(part_number), '[- ]', '', 'g') = $2
+         OR ($8 AND regexp_replace(lower(part_number), '[- ]', '', 'g') LIKE $3)
+         OR ($9 AND (
+           lower(description) LIKE $4
+           OR lower(coalesce(short_description, '')) LIKE $4
+           OR lower(coalesce(web_description, '')) LIKE $4
+         ))
          OR (oem_from_description AND regexp_replace(lower(coalesce(oem_part_number, '')), '[- ]', '', 'g') = $2)
          OR EXISTS (
            SELECT 1 FROM part_cross_refs cr
@@ -68,7 +73,7 @@ export async function lookupPriceBook(user: { id: string; email: string }, query
        )
        ORDER BY (regexp_replace(lower(part_number), '[- ]', '', 'g') = $2) DESC, part_number
        LIMIT 8`,
-      [shopId, split.key, `${split.key}%`, `%${split.text.toLowerCase()}%`, split.brand, split.brandKey],
+      [shopId, split.key, `${split.key}%`, `%${split.text.toLowerCase().replace(/[%_]/g, "")}%`, split.brand, split.brandKey, q, allowPrefix, allowText],
     );
     const found = rows as {
       part_number: string;
@@ -167,12 +172,13 @@ export async function importPriceBatch(
   let discontinued = 0;
   for (const row of input.rows) {
     const partNumber = String(row.partNumber ?? "").trim().slice(0, 80);
-    if (!partNumber) {
-      skipped += 1;
-      continue;
-    }
     const costText = String(row.dealerCost ?? "").trim();
     const listText = String(row.listPrice ?? "").trim();
+    if (!partNumber) {
+      skipped += 1;
+      if (!costText && !listText) blankPrices += 1;
+      continue;
+    }
     if (!costText && !listText) {
       skipped += 1;
       blankPrices += 1;

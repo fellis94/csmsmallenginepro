@@ -32,7 +32,7 @@ export function PriceImport() {
     const sheet = book.Sheets[book.SheetNames[0]];
     const grid = XLSX.utils.sheet_to_json<(string | number)[]>(sheet, { header: 1, raw: false, defval: "" });
     const headerRow = (grid[0] ?? []).map((cell, index) => String(cell || `Column ${index + 1}`));
-    const body = grid.slice(1).filter((row) => row.some((cell) => String(cell).trim())).map((row) => row.map((cell) => String(cell ?? "")));
+    const body = grid.slice(1).map((row) => row.map((cell) => String(cell ?? "")));
     rowsRef.current = body;
     setHeaders(headerRow);
     setPreview(body.slice(0, 8));
