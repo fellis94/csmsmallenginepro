@@ -1,0 +1,424 @@
+import { refreshQuote } from "@/lib/money";
+import { round2 } from "@/lib/format";
+import type {
+  Customer,
+  Equipment,
+  Flip,
+  Job,
+  Part,
+  PaymentMethod,
+  PurchaseOrder,
+  Settings,
+  ShopState,
+  Stage,
+} from "@/lib/types";
+
+export function nid(prefix: string): string {
+  return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+}
+
+function mapJob(state: ShopState, jobId: string, update: (job: Job) => Job): ShopState {
+  return { ...state, jobs: state.jobs.map((job) => (job.id === jobId ? update(job) : job)) };
+}
+
+function adjustStock(state: ShopState, partId: string | null, delta: number): ShopState {
+  if (!partId || delta === 0) return state;
+  return {
+    ...state,
+    parts: state.parts.map((part) => (part.id === partId ? { ...part, onHand: round2(part.onHand + delta) } : part)),
+  };
+}
+
+function nextPoNumber(state: ShopState): string {
+  const numbers = state.purchaseOrders.map((order) => {
+    const match = /PO-(\d+)/.exec(order.number);
+    return match ? Number(match[1]) : 1000;
+  });
+  return `PO-${Math.max(1000, ...numbers, 1000) + 1}`;
+}
+
+function numberOr(value: number | undefined, fallback: number, min = 0): number {
+  if (value == null || !Number.isFinite(value)) return fallback;
+  return Math.max(min, value);
+}
+
+export function saveSettings(state: ShopState, patch: Partial<Settings>): ShopState {
+  const settings: Settings = {
+    ...state.settings,
+    ...patch,
+    serviceModel: "mobile",
+    laborRate: numberOr(patch.laborRate, state.settings.laborRate, 0),
+    tripFee: numberOr(patch.tripFee, state.settings.tripFee),
+    minimumCharge: numberOr(patch.minimumCharge, state.settings.minimumCharge),
+    weeklyGoal: numberOr(patch.weeklyGoal, state.settings.weeklyGoal),
+    hoursLabel: patch.hoursLabel?.trim() || state.settings.hoursLabel,
+    serviceArea: patch.serviceArea?.trim() || state.settings.serviceArea,
+  };
+  return { ...state, settings, jobs: state.jobs.map((job) => refreshQuote(job, settings)) };
+}
+
+export function addCustomer(state: ShopState, customer: Customer): ShopState {
+  return { ...state, customers: [customer, ...state.customers] };
+}
+
+export function addEquipment(state: ShopState, equipment: Equipment): ShopState {
+  return { ...state, equipment: [...state.equipment, equipment] };
+}
+
+export function logLead(
+  state: ShopState,
+  input: {
+    jobId: string;
+    customerId: string | null;
+    customer: Customer | null;
+    equipment: Equipment | null;
+    problem: string;
+    leadSource: string;
+    today: string;
+  },
+): ShopState {
+  let next = state;
+  let customerId = input.customerId;
+  if (input.customer) {
+    next = addCustomer(next, input.customer);
+    customerId = input.customer.id;
+  }
+  if (!customerId) return state;
+  let equipmentId: string | null = null;
+  if (input.equipment) {
+    next = addEquipment(next, input.equipment);
+    equipmentId = input.equipment.id;
+  }
+  const customer = next.customers.find((item) => item.id === customerId);
+  const job: Job = {
+    id: input.jobId,
+    customerId,
+    equipmentId,
+    title: input.problem.trim() || "New lead",
+    stage: "new",
+    leadSource: input.leadSource || "Phone call",
+    serviceAddress: customer?.address ?? "",
+    nextReplyBy: "shop",
+    nextReplySince: input.today,
+    laborHours: 0,
+    parts: [],
+    quotedAmount: null,
+    invoiceAmount: null,
+    invoiceDate: null,
+    payments: [],
+    notes: "",
+    createdOn: input.today,
+    completedOn: null,
+    sample: false,
+  };
+  return { ...next, jobs: [job, ...next.jobs] };
+}
+
+export function updateJob(
+  state: ShopState,
+  jobId: string,
+  patch: Partial<Pick<Job, "title" | "leadSource" | "serviceAddress" | "nextReplyBy" | "nextReplySince" | "laborHours" | "notes">>,
+): ShopState {
+  return mapJob(state, jobId, (job) => {
+    const nextPatch = job.invoiceAmount != null ? { ...patch, laborHours: undefined } : patch;
+    const next: Job = {
+      ...job,
+      ...nextPatch,
+      laborHours: nextPatch.laborHours == null ? job.laborHours : Math.max(0, nextPatch.laborHours),
+    };
+    return refreshQuote(next, state.settings);
+  });
+}
+
+export function addPartToJob(state: ShopState, jobId: string, partId: string, qty: number): ShopState {
+  const part = state.parts.find((item) => item.id === partId);
+  const job = state.jobs.find((item) => item.id === jobId);
+  if (!part || !job || qty <= 0 || job.invoiceAmount != null || job.stage === "paid") return state;
+  const withStock = adjustStock(state, part.id, -qty);
+  return mapJob(withStock, jobId, (current) => {
+    const existing = current.parts.find((line) => line.partId === part.id);
+    const parts = existing
+      ? current.parts.map((line) => (line.partId === part.id ? { ...line, qty: line.qty + qty } : line))
+      : [
+          ...current.parts,
+          {
+            id: nid("line"),
+            partId: part.id,
+            partNumber: part.partNumber,
+            description: part.description,
+            qty,
+            unitCost: part.dealerCost,
+            unitPrice: part.listPrice,
+          },
+        ];
+    return refreshQuote({ ...current, parts }, state.settings);
+  });
+}
+
+export function removeJobPart(state: ShopState, jobId: string, lineId: string): ShopState {
+  const job = state.jobs.find((item) => item.id === jobId);
+  if (!job || job.invoiceAmount != null) return state;
+  const line = job.parts.find((item) => item.id === lineId);
+  if (!line) return state;
+  const withStock = adjustStock(state, line.partId, line.qty);
+  return mapJob(withStock, jobId, (current) =>
+    refreshQuote({ ...current, parts: current.parts.filter((item) => item.id !== lineId) }, state.settings),
+  );
+}
+
+export function convertToInvoice(state: ShopState, jobId: string, today: string): ShopState {
+  return mapJob(state, jobId, (job) => {
+    if (job.stage === "paid" || job.invoiceAmount != null) return job;
+    const total = refreshQuote({ ...job, stage: "quoted" }, state.settings).quotedAmount ?? 0;
+    return {
+      ...job,
+      stage: "invoiced",
+      quotedAmount: job.quotedAmount ?? total,
+      invoiceAmount: total,
+      invoiceDate: job.invoiceDate ?? today,
+      completedOn: job.completedOn ?? today,
+    };
+  });
+}
+
+export function reopenQuote(state: ShopState, jobId: string): ShopState {
+  return mapJob(state, jobId, (job) => {
+    if (job.payments.length > 0 || job.invoiceAmount == null) return job;
+    return refreshQuote({ ...job, stage: "quoted", invoiceAmount: null, invoiceDate: null }, state.settings);
+  });
+}
+
+export function markPaid(state: ShopState, jobId: string, method: PaymentMethod, today: string): ShopState {
+  const job = state.jobs.find((item) => item.id === jobId);
+  if (!job || job.invoiceAmount == null) return state;
+  const paid = job.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const balance = round2(job.invoiceAmount - paid);
+  if (balance <= 0) return state;
+  return mapJob(state, jobId, (current) => ({
+    ...current,
+    stage: "paid",
+    completedOn: current.completedOn ?? today,
+    payments: [...current.payments, { id: nid("pay"), amount: balance, method, date: today }],
+  }));
+}
+
+export function setJobStage(state: ShopState, jobId: string, stage: Stage, today: string): ShopState {
+  if (stage === "paid") return state;
+  if (stage === "invoiced") return convertToInvoice(state, jobId, today);
+  const job = state.jobs.find((item) => item.id === jobId);
+  if (!job || job.invoiceAmount != null) return state;
+  return mapJob(state, jobId, (current) =>
+    refreshQuote(
+      {
+        ...current,
+        stage,
+        completedOn: stage === "done" ? current.completedOn ?? today : current.completedOn,
+      },
+      state.settings,
+    ),
+  );
+}
+
+export function resolveApproval(state: ShopState, approvalId: string, status: "approved" | "passed", today: string): ShopState {
+  const approval = state.approvals.find((item) => item.id === approvalId);
+  if (!approval || approval.status !== "pending") return state;
+  let next: ShopState = {
+    ...state,
+    approvals: state.approvals.map((item) => (item.id === approvalId ? { ...item, status } : item)),
+  };
+  if (!approval.relatedId) return next;
+  if (approval.kind === "flip") {
+    next = {
+      ...next,
+      flips: next.flips.map((flip) => {
+        if (flip.id !== approval.relatedId) return flip;
+        if (status === "passed") return { ...flip, stage: "passed" };
+        return flip.stage === "found" ? { ...flip, stage: "approved" } : flip;
+      }),
+    };
+  }
+  if (approval.kind === "reply" && status === "approved") {
+    next = mapJob(next, approval.relatedId, (job) => ({ ...job, nextReplyBy: "customer", nextReplySince: today }));
+  }
+  if (approval.kind === "invoice" && status === "approved") {
+    next = convertToInvoice(next, approval.relatedId, today);
+  }
+  return next;
+}
+
+export function addPartToVendorDraft(state: ShopState, partId: string, qty: number, jobId: string | null, today: string): ShopState {
+  const part = state.parts.find((item) => item.id === partId);
+  if (!part || qty <= 0) return state;
+  const existingDraft = state.purchaseOrders.find((order) => order.vendorId === part.vendorId && order.status === "draft");
+  const draft: PurchaseOrder = existingDraft ?? {
+    id: nid("po"),
+    vendorId: part.vendorId,
+    number: nextPoNumber(state),
+    status: "draft",
+    createdOn: today,
+    sentOn: null,
+    receivedOn: null,
+    freight: 0,
+    lines: [],
+    notes: "",
+    sample: false,
+  };
+  const orders = existingDraft ? state.purchaseOrders : [draft, ...state.purchaseOrders];
+  return {
+    ...state,
+    purchaseOrders: orders.map((order) => {
+      if (order.id !== draft.id) return order;
+      const existing = order.lines.find((line) => line.partId === part.id && line.jobId === jobId);
+      const lines = existing
+        ? order.lines.map((line) => (line.id === existing.id ? { ...line, qty: line.qty + qty } : line))
+        : [
+            ...order.lines,
+            {
+              id: nid("pol"),
+              partId: part.id,
+              partNumber: part.partNumber,
+              description: part.description,
+              qty,
+              unitCost: part.dealerCost,
+              jobId,
+              flipId: null,
+            },
+          ];
+      return { ...order, lines };
+    }),
+  };
+}
+
+export function markPoSent(state: ShopState, poId: string, today: string): ShopState {
+  return {
+    ...state,
+    purchaseOrders: state.purchaseOrders.map((order) => {
+      if (order.id !== poId || order.status !== "draft" || order.lines.length === 0) return order;
+      return { ...order, status: "sent", sentOn: today };
+    }),
+  };
+}
+
+export function markPoReceived(state: ShopState, poId: string, today: string): ShopState {
+  const order = state.purchaseOrders.find((item) => item.id === poId);
+  if (!order || order.status !== "sent") return state;
+  let parts = state.parts;
+  for (const line of order.lines) {
+    const index = parts.findIndex(
+      (part) => part.id === line.partId || (part.vendorId === order.vendorId && part.partNumber === line.partNumber),
+    );
+    if (index === -1) continue;
+    parts = parts.map((part, partIndex) => (partIndex === index ? { ...part, onHand: round2(part.onHand + line.qty) } : part));
+  }
+  return {
+    ...state,
+    parts,
+    purchaseOrders: state.purchaseOrders.map((item) =>
+      item.id === poId ? { ...item, status: "received", receivedOn: today, sentOn: item.sentOn ?? today } : item,
+    ),
+  };
+}
+
+export function reorderLowStock(state: ShopState, today: string): ShopState {
+  return state.parts.reduce((next, part) => {
+    if (part.onHand > part.reorderPoint) return next;
+    return addPartToVendorDraft(next, part.id, Math.max(part.reorderQty, 1), null, today);
+  }, state);
+}
+
+export function updatePart(
+  state: ShopState,
+  partId: string,
+  patch: { onHand?: number; reorderPoint?: number; reorderQty?: number },
+): ShopState {
+  return {
+    ...state,
+    parts: state.parts.map((part) => {
+      if (part.id !== partId) return part;
+      return {
+        ...part,
+        onHand: patch.onHand == null || !Number.isFinite(patch.onHand) ? part.onHand : patch.onHand,
+        reorderPoint: patch.reorderPoint == null ? part.reorderPoint : Math.max(0, patch.reorderPoint),
+        reorderQty: patch.reorderQty == null ? part.reorderQty : Math.max(0, patch.reorderQty),
+      };
+    }),
+  };
+}
+
+export function addManualPart(state: ShopState, part: Part): ShopState {
+  return { ...state, parts: [part, ...state.parts] };
+}
+
+export function addFlip(state: ShopState, flip: Flip): ShopState {
+  return { ...state, flips: [flip, ...state.flips] };
+}
+
+export function updateFlip(
+  state: ShopState,
+  flipId: string,
+  patch: Partial<Pick<Flip, "title" | "stage" | "purchaseCost" | "laborHours" | "listedPrice" | "salePrice" | "notes" | "soldOn">>,
+  today: string,
+): ShopState {
+  return {
+    ...state,
+    flips: state.flips.map((flip) => {
+      if (flip.id !== flipId) return flip;
+      const next = { ...flip, ...patch };
+      if (next.stage === "sold") {
+        next.soldOn = next.soldOn ?? today;
+        if (next.salePrice == null) next.salePrice = next.listedPrice;
+      }
+      if (patch.purchaseCost != null) next.purchaseCost = Math.max(0, patch.purchaseCost);
+      if (patch.laborHours != null) next.laborHours = Math.max(0, patch.laborHours);
+      return next;
+    }),
+  };
+}
+
+export function addPartToFlip(state: ShopState, flipId: string, partId: string, qty: number): ShopState {
+  const part = state.parts.find((item) => item.id === partId);
+  const flip = state.flips.find((item) => item.id === flipId);
+  if (!part || !flip || qty <= 0 || flip.stage === "sold" || flip.stage === "passed") return state;
+  const withStock = adjustStock(state, part.id, -qty);
+  return {
+    ...withStock,
+    flips: withStock.flips.map((item) => {
+      if (item.id !== flipId) return item;
+      const existing = item.parts.find((line) => line.partId === part.id);
+      const parts = existing
+        ? item.parts.map((line) => (line.partId === part.id ? { ...line, qty: line.qty + qty } : line))
+        : [
+            ...item.parts,
+            {
+              id: nid("fpart"),
+              partId: part.id,
+              partNumber: part.partNumber,
+              description: part.description,
+              qty,
+              unitCost: part.dealerCost,
+            },
+          ];
+      return { ...item, parts };
+    }),
+  };
+}
+
+export function startQuote(
+  state: ShopState,
+  input: {
+    jobId: string;
+    customerId: string | null;
+    customer: Customer | null;
+    equipment: Equipment | null;
+    problem: string;
+    leadSource: string;
+    today: string;
+    partId: string | null;
+    qty: number;
+  },
+): ShopState {
+  let next = logLead(state, input);
+  next = mapJob(next, input.jobId, (job) => refreshQuote({ ...job, stage: "quoted", laborHours: 1 }, next.settings));
+  if (input.partId) next = addPartToJob(next, input.jobId, input.partId, Math.max(1, input.qty));
+  return next;
+}
