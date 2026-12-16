@@ -113,6 +113,7 @@ export async function migrate(sql: Sql = client()!) {
   );
   await deleteAuthAccounts(sql, "005_delete_preview_signin_check", ["preview-signin-check@example.com"], []);
   await deleteAuthAccounts(sql, "006_delete_field_flow_check", ["field-flow-check@example.com"], []);
+  await deleteAuthAccounts(sql, "007_delete_rotary_import_check", ["rotary-import-check@example.com"], []);
   const statements = MIGRATION_STATEMENTS.slice(1);
   for (const statement of statements.filter((item) => !item.startsWith("CREATE INDEX"))) {
     await sql.query(statement);
