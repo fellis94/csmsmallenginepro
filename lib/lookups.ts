@@ -1,6 +1,10 @@
 import { daysBetween } from "@/lib/format";
 import type { Customer, Equipment, Job, ShopState } from "@/lib/types";
 
+export function jobNumber(job: { id: string }): string {
+  return job.id.replace(/^job_/, "").slice(0, 8).toUpperCase();
+}
+
 export function customerById(state: ShopState, id: string): Customer | undefined {
   return state.customers.find((customer) => customer.id === id);
 }

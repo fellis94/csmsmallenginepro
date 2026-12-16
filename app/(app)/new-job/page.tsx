@@ -78,7 +78,7 @@ export default function NewJobPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-4">
+    <div className="mx-auto max-w-lg space-y-4 lg:mx-0">
       <header>
         <p className="text-sm text-emerald-400">New job</p>
         <h1 className="text-3xl font-bold tracking-tight">Who called?</h1>

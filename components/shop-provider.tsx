@@ -29,8 +29,12 @@ import {
   saveSettings,
   setJobStage,
   startQuote,
+  deleteJob,
+  updateCustomer,
+  updateEquipment,
   updateFlip,
   updateJob,
+  updateJobLine,
   updatePart,
 } from "@/lib/actions";
 import { chicagoToday } from "@/lib/format";
@@ -62,6 +66,10 @@ type ShopApi = {
   setJobEquipment: (jobId: string, equipmentIds: string[], equipment: Equipment | null) => void;
   startQuote: (input: Parameters<typeof startQuote>[1]) => void;
   updateJob: (jobId: string, patch: Parameters<typeof updateJob>[2]) => void;
+  updateCustomer: (customerId: string, patch: Parameters<typeof updateCustomer>[2]) => void;
+  updateEquipment: (equipmentId: string, patch: Parameters<typeof updateEquipment>[2]) => void;
+  updateJobLine: (jobId: string, lineId: string, patch: Parameters<typeof updateJobLine>[3]) => void;
+  deleteJob: (jobId: string) => void;
   addPartToJob: (jobId: string, partId: string, qty: number) => void;
   removeJobPart: (jobId: string, lineId: string) => void;
   convertToInvoice: (jobId: string) => void;
@@ -111,6 +119,11 @@ function actions(commit: Commit, today: string) {
       commit((state) => setJobEquipment(state, jobId, equipmentIds, equipment)),
     startQuote: (input: Parameters<typeof startQuote>[1]) => commit((state) => startQuote(state, input)),
     updateJob: (jobId: string, patch: Parameters<typeof updateJob>[2]) => commit((state) => updateJob(state, jobId, patch)),
+    updateCustomer: (customerId: string, patch: Parameters<typeof updateCustomer>[2]) => commit((state) => updateCustomer(state, customerId, patch)),
+    updateEquipment: (equipmentId: string, patch: Parameters<typeof updateEquipment>[2]) => commit((state) => updateEquipment(state, equipmentId, patch)),
+    updateJobLine: (jobId: string, lineId: string, patch: Parameters<typeof updateJobLine>[3]) =>
+      commit((state) => updateJobLine(state, jobId, lineId, patch)),
+    deleteJob: (jobId: string) => commit((state) => deleteJob(state, jobId)),
     addPartToJob: (jobId: string, partId: string, qty: number) => commit((state) => addPartToJob(state, jobId, partId, qty)),
     removeJobPart: (jobId: string, lineId: string) => commit((state) => removeJobPart(state, jobId, lineId)),
     convertToInvoice: (jobId: string) => commit((state) => convertToInvoice(state, jobId, today)),

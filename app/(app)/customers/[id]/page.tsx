@@ -6,6 +6,7 @@ import { useState } from "react";
 import { nid } from "@/lib/actions";
 import { equipmentFromDraft, emptyUnitDraft, type UnitDraft } from "@/components/equipment-picker";
 import { useShop } from "@/components/shop-provider";
+import { CustomerWorkspace } from "@/components/customer-workspace";
 import { ServiceHistory } from "@/components/service-history";
 import { Field, PageHeader, Panel, SamplePill, StagePill, inputClass } from "@/components/shop-ui";
 import { formatDate } from "@/lib/format";
@@ -30,7 +31,11 @@ export default function CustomerDetailPage() {
   const jobs = shop.state.jobs.filter((job) => job.customerId === customer.id);
 
   return (
-    <div>
+    <>
+    <div className="hidden lg:block">
+      <CustomerWorkspace customer={customer} />
+    </div>
+    <div className="lg:hidden">
       <PageHeader title={customer.name} lede="Invoices and quotes are billed to this customer. Each machine below has its own service history." />
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-zinc-300">
         {customer.sample ? <SamplePill /> : null}
@@ -94,5 +99,6 @@ export default function CustomerDetailPage() {
         </Panel>
       </div>
     </div>
+    </>
   );
 }

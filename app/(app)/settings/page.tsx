@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { nid } from "@/lib/actions";
 import { useShop } from "@/components/shop-provider";
-import { Field, PageHeader, Panel, inputClass } from "@/components/shop-ui";
+import { EditableField } from "@/components/editable";
+import { PageHeader, Panel, inputClass } from "@/components/shop-ui";
 import { lookupLinks } from "@/lib/parts-lookup";
 import type { PartsLookupLink } from "@/lib/types";
 
@@ -19,27 +20,13 @@ export default function SettingsPage() {
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel className="space-y-3 p-5">
-          <Field label="Shop name">
-            <input className={inputClass} defaultValue={settings.shopName} key={settings.shopName} placeholder="Your shop name" onBlur={(event) => shop.saveSettings({ shopName: event.target.value })} />
-          </Field>
-          <Field label="Hours">
-            <input className={inputClass} defaultValue={settings.hoursLabel} key={settings.hoursLabel} placeholder="9:00 AM – 5:00 PM, Monday through Saturday" onBlur={(event) => shop.saveSettings({ hoursLabel: event.target.value })} />
-          </Field>
-          <Field label="Service area">
-            <input className={inputClass} defaultValue={settings.serviceArea} key={settings.serviceArea} placeholder="Towns you cover" onBlur={(event) => shop.saveSettings({ serviceArea: event.target.value })} />
-          </Field>
-          <Field label="Labor rate ($/hr)">
-            <input className={inputClass} type="number" min="0" step="1" defaultValue={settings.laborRate} key={settings.laborRate} onBlur={(event) => shop.saveSettings({ laborRate: Number(event.target.value) })} />
-          </Field>
-          <Field label="Trip fee ($)">
-            <input className={inputClass} type="number" min="0" step="1" defaultValue={settings.tripFee} key={settings.tripFee} onBlur={(event) => shop.saveSettings({ tripFee: Number(event.target.value) })} />
-          </Field>
-          <Field label="Minimum charge ($)">
-            <input className={inputClass} type="number" min="0" step="1" defaultValue={settings.minimumCharge} key={settings.minimumCharge} onBlur={(event) => shop.saveSettings({ minimumCharge: Number(event.target.value) })} />
-          </Field>
-          <Field label="Weekly collection goal">
-            <input className={inputClass} type="number" min="0" step="50" defaultValue={settings.weeklyGoal} key={settings.weeklyGoal} onBlur={(event) => shop.saveSettings({ weeklyGoal: Number(event.target.value) })} />
-          </Field>
+          <EditableField label="Shop name" value={settings.shopName} onSave={(next) => { shop.saveSettings({ shopName: next }); return null; }} />
+          <EditableField label="Hours" value={settings.hoursLabel} onSave={(next) => { shop.saveSettings({ hoursLabel: next }); return null; }} />
+          <EditableField label="Service area" value={settings.serviceArea} onSave={(next) => { shop.saveSettings({ serviceArea: next }); return null; }} />
+          <EditableField label="Labor rate ($/hr)" kind="number" value={String(settings.laborRate)} onSave={(next) => { shop.saveSettings({ laborRate: Number(next) }); return null; }} />
+          <EditableField label="Trip fee ($)" kind="number" value={String(settings.tripFee)} onSave={(next) => { shop.saveSettings({ tripFee: Number(next) }); return null; }} />
+          <EditableField label="Minimum charge ($)" kind="number" value={String(settings.minimumCharge)} onSave={(next) => { shop.saveSettings({ minimumCharge: Number(next) }); return null; }} />
+          <EditableField label="Weekly collection goal" kind="number" value={String(settings.weeklyGoal)} onSave={(next) => { shop.saveSettings({ weeklyGoal: Number(next) }); return null; }} />
           <p className="text-xs text-zinc-500">Signed in as {shop.env.email}. This shop is mobile service: there is no drop-off address, and there is one labor rate.</p>
         </Panel>
         <Panel className="space-y-3 p-5">

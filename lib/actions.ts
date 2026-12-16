@@ -1,10 +1,11 @@
-import { refreshQuote } from "@/lib/money";
-import { round2 } from "@/lib/format";
+import { priceQuote, refreshQuote } from "@/lib/money";
+import { chicagoToday, round2 } from "@/lib/format";
 import type {
   Customer,
   Equipment,
   Flip,
   Job,
+  JobPart,
   Part,
   PaymentMethod,
   PurchaseOrder,
@@ -19,7 +20,10 @@ export function nid(prefix: string): string {
 }
 
 function mapJob(state: ShopState, jobId: string, update: (job: Job) => Job): ShopState {
-  return { ...state, jobs: state.jobs.map((job) => (job.id === jobId ? update(job) : job)) };
+  return {
+    ...state,
+    jobs: state.jobs.map((job) => (job.id === jobId ? { ...update(job), updatedOn: chicagoToday() } : job)),
+  };
 }
 
 function adjustStock(state: ShopState, partId: string | null, delta: number): ShopState {
@@ -60,6 +64,96 @@ export function saveSettings(state: ShopState, patch: Partial<Settings>): ShopSt
     serviceArea: patch.serviceArea?.trim() || state.settings.serviceArea,
   };
   return { ...state, settings, jobs: state.jobs.map((job) => refreshQuote(job, settings)) };
+}
+
+export function updateCustomer(
+  state: ShopState,
+  customerId: string,
+  patch: Partial<Pick<Customer, "name" | "phone" | "email" | "address" | "notes">>,
+): ShopState {
+  const current = state.customers.find((customer) => customer.id === customerId);
+  if (!current) return state;
+  const name = patch.name == null ? current.name : patch.name.trim();
+  if (!name) return state;
+  return {
+    ...state,
+    customers: state.customers.map((customer) =>
+      customer.id === customerId
+        ? {
+            ...customer,
+            name,
+            phone: patch.phone == null ? customer.phone : patch.phone.trim(),
+            email: patch.email == null ? customer.email : patch.email.trim(),
+            address: patch.address == null ? customer.address : patch.address.trim(),
+            notes: patch.notes == null ? customer.notes : patch.notes.trim(),
+          }
+        : customer,
+    ),
+  };
+}
+
+export function updateEquipment(
+  state: ShopState,
+  equipmentId: string,
+  patch: Partial<Pick<Equipment, "type" | "year" | "make" | "model" | "serial">>,
+): ShopState {
+  const current = state.equipment.find((item) => item.id === equipmentId);
+  if (!current) return state;
+  const make = patch.make == null ? current.make : patch.make.trim();
+  const model = patch.model == null ? current.model : patch.model.trim();
+  if (!make || !model) return state;
+  return {
+    ...state,
+    equipment: state.equipment.map((item) =>
+      item.id === equipmentId
+        ? {
+            ...item,
+            type: patch.type == null ? item.type : patch.type.trim() || "Equipment",
+            year: patch.year === undefined ? item.year : patch.year,
+            make,
+            model,
+            serial: patch.serial == null ? item.serial : patch.serial.trim(),
+          }
+        : item,
+    ),
+  };
+}
+
+export function updateJobLine(
+  state: ShopState,
+  jobId: string,
+  lineId: string,
+  patch: Partial<Pick<JobPart, "partNumber" | "description" | "qty" | "unitPrice" | "unitCost">>,
+): ShopState {
+  const job = state.jobs.find((item) => item.id === jobId);
+  const line = job?.parts.find((item) => item.id === lineId);
+  if (!job || !line || job.stage === "paid") return state;
+  const qty = patch.qty == null ? line.qty : patch.qty;
+  const description = patch.description == null ? line.description : patch.description.trim();
+  if (!description || !Number.isFinite(qty) || qty <= 0) return state;
+  const unitPrice = patch.unitPrice == null || !Number.isFinite(patch.unitPrice) ? line.unitPrice : Math.max(0, patch.unitPrice);
+  const unitCost = patch.unitCost == null || !Number.isFinite(patch.unitCost) ? line.unitCost : Math.max(0, patch.unitCost);
+  const next = line.partId ? adjustStock(state, line.partId, line.qty - qty) : state;
+  return mapJob(next, jobId, (current) => {
+    const parts = current.parts.map((item) =>
+      item.id === lineId
+        ? { ...item, partNumber: patch.partNumber == null ? item.partNumber : patch.partNumber.trim(), description, qty, unitPrice, unitCost }
+        : item,
+    );
+    const priced = refreshQuote({ ...current, parts }, next.settings);
+    if (priced.invoiceAmount == null) return priced;
+    return { ...priced, invoiceAmount: priceQuote(priced, next.settings).total, quotedAmount: priceQuote(priced, next.settings).total };
+  });
+}
+
+export function deleteJob(state: ShopState, jobId: string): ShopState {
+  const job = state.jobs.find((item) => item.id === jobId);
+  if (!job) return state;
+  let next = state;
+  for (const line of job.parts) {
+    if (line.partId) next = adjustStock(next, line.partId, line.qty);
+  }
+  return { ...next, jobs: next.jobs.filter((item) => item.id !== jobId) };
 }
 
 export function addCustomer(state: ShopState, customer: Customer): ShopState {
@@ -117,6 +211,7 @@ export function logLead(
     notes: "",
     createdOn: input.today,
     completedOn: null,
+    updatedOn: input.today,
     sample: false,
   };
   return { ...next, jobs: [job, ...next.jobs] };

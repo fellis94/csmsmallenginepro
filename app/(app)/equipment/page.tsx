@@ -15,7 +15,7 @@ export default function EquipmentPage() {
   return (
     <div>
       <PageHeader
-        title="Equipment"
+        title="Machines"
         lede="Search by serial number or model. Each unit belongs to a customer. The customer is who gets the bill."
       />
       <input
@@ -24,7 +24,31 @@ export default function EquipmentPage() {
         placeholder="Serial number or model"
         className="mb-4 w-full rounded-2xl border border-zinc-700 bg-zinc-900 px-5 py-4 outline-none focus:border-emerald-500"
       />
-      <Panel className="overflow-x-auto">
+      <div className="mb-4 hidden overflow-x-auto rounded-2xl border border-zinc-800 lg:block">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-zinc-900 text-xs uppercase tracking-wide text-zinc-500">
+            <tr>
+              <th className="px-3 py-3">Make</th>
+              <th className="px-3 py-3">Model</th>
+              <th className="px-3 py-3">Serial</th>
+              <th className="px-3 py-3">Owner</th>
+              <th className="px-3 py-3">Last service</th>
+            </tr>
+          </thead>
+          <tbody>
+            {units.map((unit) => (
+              <tr key={unit.id} className="border-t border-zinc-800">
+                <td className="px-3 py-3"><Link href={`/equipment/${unit.id}`} className="text-emerald-400">{unit.make || "—"}</Link></td>
+                <td className="px-3 py-3">{unit.model || "—"}</td>
+                <td className="px-3 py-3 font-mono text-xs">{unit.serial || "—"}</td>
+                <td className="px-3 py-3"><Link href={`/customers/${unit.customerId}`} className="hover:text-emerald-300">{customerName(shop.state, unit.customerId)}</Link></td>
+                <td className="px-3 py-3">{formatDate(lastServiceForUnit(shop.state, unit.id))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Panel className="overflow-x-auto lg:hidden">
         <table className="w-full text-sm">
           <thead className="text-left text-zinc-500">
             <tr className="border-b border-zinc-800">

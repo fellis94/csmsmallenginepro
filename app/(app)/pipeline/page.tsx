@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { JobsDesktop } from "@/components/jobs-desktop";
 import { useShop } from "@/components/shop-provider";
 import { PageHeader, StagePill } from "@/components/shop-ui";
 import { money } from "@/lib/format";
@@ -15,7 +16,11 @@ export default function PipelinePage() {
   const jobs = state.jobs.filter((job) => stage === "all" || job.stage === stage);
 
   return (
-    <div className="mx-auto max-w-lg">
+    <>
+    <div className="hidden lg:block">
+      <JobsDesktop />
+    </div>
+    <div className="mx-auto max-w-lg lg:hidden">
       <PageHeader title="Jobs" lede="Look up a job. New work starts from Today." />
       <Link href="/new-job" className="mb-4 block rounded-2xl bg-emerald-600 px-4 py-3 text-center font-semibold">
         New job
@@ -40,6 +45,7 @@ export default function PipelinePage() {
         ))}
       </div>
     </div>
+    </>
   );
 }
 

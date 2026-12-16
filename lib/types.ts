@@ -145,6 +145,7 @@ export type Job = {
   completedOn: string | null;
   scheduledDate?: string | null;
   scheduledTime?: string | null;
+  updatedOn?: string | null;
   sample: boolean;
 };
 

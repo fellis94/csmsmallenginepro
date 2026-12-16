@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { CustomerWorkspace } from "@/components/customer-workspace";
 import { JobCard } from "@/components/job-card";
 import { useShop } from "@/components/shop-provider";
 
@@ -18,5 +19,17 @@ export default function JobPage() {
       </div>
     );
   }
-  return <JobCard job={job} />;
+  const customer = shop.state.customers.find((item) => item.id === job.customerId);
+  return (
+    <>
+      <div className="lg:hidden">
+        <JobCard job={job} />
+      </div>
+      {customer ? (
+        <div className="hidden lg:block">
+          <CustomerWorkspace customer={customer} focusJobId={job.id} />
+        </div>
+      ) : null}
+    </>
+  );
 }

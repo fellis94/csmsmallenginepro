@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useShop } from "@/components/shop-provider";
 import { Panel } from "@/components/shop-ui";
 import { formatDate, formatShort, money, weekRange } from "@/lib/format";
-import { customerName } from "@/lib/lookups";
+import { customerName, jobNumber } from "@/lib/lookups";
 import { arAging, collectedBetween, jobBalance } from "@/lib/money";
 
 export default function TodayPage() {
@@ -18,8 +18,54 @@ export default function TodayPage() {
   const waiting = state.jobs.filter((job) => job.stage === "new" || job.stage === "quoted");
   const owed = state.jobs.filter((job) => jobBalance(job) > 0);
 
+  const recent = [...state.jobs].sort((a, b) => (b.updatedOn || b.createdOn).localeCompare(a.updatedOn || a.createdOn)).slice(0, 6);
+
   return (
-    <div className="mx-auto max-w-lg space-y-4">
+    <>
+    <div className="hidden gap-4 lg:grid lg:grid-cols-3">
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 lg:col-span-2">
+        <h2 className="text-lg font-semibold">Today&apos;s schedule</h2>
+        <div className="mt-3 space-y-2">
+          {scheduled.length === 0 ? <p className="text-sm text-zinc-500">Nothing scheduled today.</p> : null}
+          {scheduled.map((job) => (
+            <JobLink key={job.id} href={`/pipeline/${job.id}`} title={customerName(state, job.customerId)} detail={`${job.scheduledTime || "Time not set"} · ${job.title}`} />
+          ))}
+        </div>
+      </section>
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+        <h2 className="text-lg font-semibold">Weekly goal</h2>
+        <p className="mt-2 text-3xl font-semibold">{money(collected)}</p>
+        <p className="text-sm text-zinc-400">of {money(goal)} · {formatShort(week.start)} – {formatShort(week.end)}</p>
+        <div className="mt-3 h-2 rounded-full bg-zinc-800">
+          <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${progress}%` }} />
+        </div>
+      </section>
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+        <h2 className="text-lg font-semibold">Waiting on me</h2>
+        <div className="mt-3 space-y-2">
+          {waiting.length === 0 ? <p className="text-sm text-zinc-500">No quotes waiting.</p> : null}
+          {waiting.map((job) => <JobLink key={job.id} href={`/pipeline/${job.id}`} title={customerName(state, job.customerId)} detail={job.title} />)}
+        </div>
+      </section>
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+        <h2 className="mb-2 flex items-baseline justify-between text-lg font-semibold">Money owed <Link href="/invoices" className="text-sm font-normal text-emerald-400">{money(arAging(state, today).total)}</Link></h2>
+        {owed.length === 0 ? <p className="text-sm text-zinc-500">Nobody owes you.</p> : null}
+        {owed.slice(0, 5).map((job) => <JobLink key={job.id} href={`/pipeline/${job.id}`} title={customerName(state, job.customerId)} detail={money(jobBalance(job))} />)}
+      </section>
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
+        <h2 className="text-lg font-semibold">Recent jobs</h2>
+        <ul className="mt-3 space-y-2 text-sm">
+          {recent.length === 0 ? <li className="text-zinc-500">No jobs yet.</li> : null}
+          {recent.map((job) => (
+            <li key={job.id}>
+              <Link href={`/pipeline/${job.id}`} className="text-emerald-400">{jobNumber(job)} · {customerName(state, job.customerId)}</Link>
+              <span className="text-zinc-500"> · {job.title}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+    <div className="mx-auto max-w-lg space-y-4 lg:hidden">
       <header>
         <p className="text-sm text-emerald-400">{formatDate(today)}</p>
         <h1 className="text-3xl font-bold tracking-tight">Today</h1>
@@ -75,6 +121,7 @@ export default function TodayPage() {
         </p>
       ) : null}
     </div>
+    </>
   );
 }
 
